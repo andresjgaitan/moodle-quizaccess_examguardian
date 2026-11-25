@@ -1,0 +1,16 @@
+# IDE and editor files.
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS metadata.
+.DS_Store
+Thumbs.db
+
+# Node / Composer temporary artifacts if run locally.
+node_modules/
+vendor/
+npm-debug.log*
+.phpunit.result.cache

@@ -1,0 +1,253 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace quizaccess_examguardian;
+
+use advanced_testcase;
+use mod_quiz\quiz_attempt;
+use mod_quiz\quiz_settings;
+
+/**
+ * PHPUnit tests for ExamGuardian incident_manager, initial grace, debounce, cancellation,
+ * authoritative auto-close preserving grades, duplicate session, heartbeat loss, and CSV sanitisation.
+ *
+ * @package    quizaccess_examguardian
+ * @copyright  2026 Andrés Gaitán <andresjgaitan@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class incident_manager_test extends advanced_testcase {
+
+    /**
+     * Helper to build a quiz with one gradable shortanswer question and an in-progress student attempt.
+     *
+     * @param array<string, mixed> $egsettings
+     * @return array{quiz: \stdClass, student: \stdClass, teacher: \stdClass, attemptobj: quiz_attempt}
+     */
+    private function create_attempt_fixture(array $egsettings = []): array {
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_user();
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+
+        $quizgen = $this->getDataGenerator()->get_plugin_generator('mod_quiz');
+        $quiz = $quizgen->create_instance([
+            'course' => $course->id,
+            'questionsperpage' => 0,
+            'grade' => 10.0,
+            'sumgrades' => 1,
+        ]);
+
+        $qgen = $this->getDataGenerator()->get_plugin_generator('core_question');
+        $cat = $qgen->create_question_category();
+        $saq = $qgen->create_question('shortanswer', null, ['category' => $cat->id]);
+        quiz_add_quiz_question($saq->id, $quiz);
+
+        $save = (object) array_merge([
+            'id' => $quiz->id,
+            'examguardian_enabled' => 1,
+            'examguardian_profilemode' => settings_manager::MODE_STRICT,
+            'examguardian_logincidents' => 1,
+            'examguardian_initialgrace' => 1,
+            'examguardian_maxwarnings' => 2,
+            'examguardian_autoclose' => 1,
+            'examguardian_heartbeatinterval' => 20,
+            'examguardian_detectsession' => 1,
+        ], $egsettings);
+        settings_manager::save_quiz_settings($save);
+
+        $quizobj = quiz_settings::create($quiz->id, $student->id);
+        $attempt = quiz_prepare_and_start_new_attempt($quizobj, 1, null, false, [], [], $student->id, 1700000000);
+        $attemptobj = quiz_attempt::create($attempt->id);
+
+        return [
+            'quiz' => $quiz,
+            'student' => $student,
+            'teacher' => $teacher,
+            'attemptobj' => $attemptobj,
+        ];
+    }
+
+    /**
+     * Test initial grace, debounce, teacher cancellation preserving audit record, and authoritative auto-close
+     * keeping saved answers (grade > 0, never forced 0).
+     */
+    public function test_grace_debounce_cancellation_and_autoclose_preserves_answers(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+
+        $fx = $this->create_attempt_fixture();
+        $attemptobj = $fx['attemptobj'];
+        $settings = settings_manager::get_effective_settings((int) $fx['quiz']->id);
+
+        // Submit a correct answer into the attempt before auto-close ("frog" is the default shortanswer answer).
+        $tosubmit = [1 => ['answer' => 'frog']];
+        $attemptobj->process_submitted_actions(1700000010, false, $tosubmit);
+
+        // 1st major event -> covered by initial educational grace (activecount stays 0).
+        $r1 = incident_manager::sync_attempt($attemptobj, $settings, 'tab-a', 'focus_loss', 8, 1700000020);
+        $this->assertEquals(incident_manager::STATUS_GRACE, $r1['status']);
+        $this->assertEquals(0, $r1['activecount']);
+        $this->assertFalse($r1['finished']);
+
+        // Immediate duplicate within 2 s debounce -> ignored (logid = 0).
+        $rdup = incident_manager::sync_attempt($attemptobj, $settings, 'tab-a', 'focus_loss', 8, 1700000021);
+        $this->assertEquals(0, $rdup['logid']);
+        $this->assertEquals(0, $rdup['activecount']);
+
+        // 2nd major event -> active violation 1 of 2.
+        $r2 = incident_manager::sync_attempt($attemptobj, $settings, 'tab-a', 'copy_cut', 0, 1700000030);
+        $this->assertEquals(incident_manager::STATUS_ACTIVE, $r2['status']);
+        $this->assertEquals(1, $r2['activecount']);
+        $this->assertFalse($r2['finished']);
+
+        // Teacher cancels that violation -> row preserved as 'cancelled', activecount drops back to 0.
+        $cancel = incident_manager::cancel_incident($r2['logid'], (int) $fx['teacher']->id, 1700000035);
+        $this->assertEquals(incident_manager::STATUS_CANCELLED, $cancel['status']);
+        $this->assertEquals(0, $cancel['activecount']);
+        $this->assertTrue($DB->record_exists(settings_manager::TABLE_LOG, ['id' => $r2['logid']]));
+
+        // Two more active violations reach maxwarnings = 2 -> authoritative auto-close preserving saved answer!
+        $r3 = incident_manager::sync_attempt($attemptobj, $settings, 'tab-a', 'print', 0, 1700000040);
+        $this->assertEquals(1, $r3['activecount']);
+        $this->assertFalse($r3['finished']);
+
+        $r4 = incident_manager::sync_attempt($attemptobj, $settings, 'tab-a', 'devtools', 0, 1700000050);
+        $this->assertEquals(2, $r4['activecount']);
+        $this->assertTrue($r4['finished']);
+        $this->assertNotEmpty($r4['reviewurl']);
+
+        // Reload attempt from DB and verify it is finished and graded > 0 (saved answer preserved, NOT forced 0).
+        $reloaded = quiz_attempt::create($attemptobj->get_attemptid());
+        $this->assertEquals(quiz_attempt::FINISHED, $reloaded->get_state());
+        $this->assertGreaterThan(0.0, (float) $reloaded->get_sum_marks());
+    }
+
+    /**
+     * Test that when logincidents = 0, ZERO rows are written to ExamGuardian att/log tables.
+     */
+    public function test_logging_disabled_writes_zero_rows(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+
+        $fx = $this->create_attempt_fixture([
+            'examguardian_logincidents' => 0,
+            'examguardian_autoclose' => 0,
+        ]);
+        $settings = settings_manager::get_effective_settings((int) $fx['quiz']->id);
+
+        $res = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-x', 'focus_loss', 10, 1700000100);
+        $this->assertFalse($res['logging']);
+        $this->assertEquals(0, $DB->count_records(settings_manager::TABLE_LOG));
+        $this->assertEquals(0, $DB->count_records(settings_manager::TABLE_STATE));
+    }
+
+    /**
+     * Test Deterrent Mode logs informatively when logincidents = 1 without adding violations or closing.
+     */
+    public function test_deterrent_mode_logs_without_counting(): void {
+        $this->resetAfterTest();
+
+        $fx = $this->create_attempt_fixture([
+            'examguardian_profilemode' => settings_manager::MODE_DETERRENT,
+            'examguardian_logincidents' => 1,
+            'examguardian_requirefullscreen' => 0,
+            'examguardian_focusgrace' => 10,
+            'examguardian_initialgrace' => 0,
+            'examguardian_maxwarnings' => 0,
+            'examguardian_autoclose' => 0,
+        ]);
+        $settings = settings_manager::get_effective_settings((int) $fx['quiz']->id);
+
+        $res = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-det', 'focus_loss', 15, 1700000200);
+        $this->assertEquals(incident_manager::STATUS_INFO, $res['status']);
+        $this->assertEquals(0, $res['activecount']);
+        $this->assertFalse($res['finished']);
+        $this->assertGreaterThan(0, $res['logid']);
+    }
+
+    /**
+     * Test duplicate simultaneous session detection and prolonged heartbeat loss technical alert (never expels).
+     */
+    public function test_duplicate_session_and_heartbeat_alert(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+
+        $fx = $this->create_attempt_fixture([
+            'examguardian_initialgrace' => 0,
+            'examguardian_maxwarnings' => 5,
+            'examguardian_autoclose' => 0,
+            'examguardian_heartbeatinterval' => 20,
+        ]);
+        $settings = settings_manager::get_effective_settings((int) $fx['quiz']->id);
+
+        // Tab A establishes active session.
+        incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-A', null, null, 1700000100);
+
+        // Tab B connects 5 seconds later simultaneously -> duplicate_session detected.
+        $dup = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-B', null, null, 1700000105);
+        $this->assertTrue($dup['duplicatesession']);
+        $this->assertEquals(1, $dup['activecount']);
+
+        // Prolonged heartbeat gap (120 s > 2.5 * 20 s) -> logs technical alert without closing attempt.
+        $hb = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-A', null, null, 1700000230);
+        $this->assertFalse($hb['finished']);
+        $this->assertTrue($DB->record_exists(settings_manager::TABLE_LOG, [
+            'attemptid' => $fx['attemptobj']->get_attemptid(),
+            'eventtype' => 'heartbeat_lost',
+            'status' => incident_manager::STATUS_TECHNICAL,
+        ]));
+    }
+
+    /**
+     * Test CSV formula injection neutralisation.
+     */
+    public function test_csv_injection_sanitisation(): void {
+        $this->assertEquals("'=CMD()", incident_manager::sanitize_csv_cell('=CMD()'));
+        $this->assertEquals("'+1+2", incident_manager::sanitize_csv_cell('+1+2'));
+        $this->assertEquals("'-2+3", incident_manager::sanitize_csv_cell('-2+3'));
+        $this->assertEquals("'@SUM(A1)", incident_manager::sanitize_csv_cell('@SUM(A1)'));
+        $this->assertEquals('Normal text', incident_manager::sanitize_csv_cell('Normal text'));
+    }
+
+    /**
+     * Test cascade deletion via observer when a quiz attempt is deleted.
+     */
+    public function test_attempt_deleted_observer_cleans_records(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+
+        $fx = $this->create_attempt_fixture([
+            'examguardian_autoclose' => 0,
+        ]);
+        $settings = settings_manager::get_effective_settings((int) $fx['quiz']->id);
+        $attemptid = $fx['attemptobj']->get_attemptid();
+
+        incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-del', 'inactivity', 20, 1700000100);
+        $this->assertEquals(1, $DB->count_records(settings_manager::TABLE_LOG, ['attemptid' => $attemptid]));
+        $this->assertEquals(1, $DB->count_records(settings_manager::TABLE_STATE, ['attemptid' => $attemptid]));
+
+        quiz_delete_attempt($fx['attemptobj']->get_attempt(), $fx['quiz']);
+
+        $this->assertEquals(0, $DB->count_records(settings_manager::TABLE_LOG, ['attemptid' => $attemptid]));
+        $this->assertEquals(0, $DB->count_records(settings_manager::TABLE_STATE, ['attemptid' => $attemptid]));
+    }
+}

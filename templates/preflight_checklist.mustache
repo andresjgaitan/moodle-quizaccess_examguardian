@@ -1,0 +1,79 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    @template quizaccess_examguardian/preflight_checklist
+
+    Preflight commitment, active rules summary, privacy notice, and automated technical checklist.
+}}
+<div class="quizaccess-examguardian-preflight-card p-3 mb-3" data-region="eg-preflight">
+    <noscript>
+        <div class="alert alert-danger mb-3" role="alert">
+            {{noscript_warning}}
+        </div>
+    </noscript>
+
+    {{#ispreview}}
+    <div class="alert alert-info mb-3" role="status">
+        {{preview_badge}}
+    </div>
+    {{/ispreview}}
+
+    <p class="mb-2">{{intromessage}}</p>
+
+    {{#hasrules}}
+    <ul class="mb-3 ps-3">
+        {{#rules}}
+        <li class="mb-1">{{text}}</li>
+        {{/rules}}
+    </ul>
+    {{/hasrules}}
+
+    <div class="alert alert-secondary py-2 px-3 small mb-2">
+        <div>{{limitnote}}</div>
+        {{#initialgrace}}
+        <div class="mt-1">{{initialgracenote}}</div>
+        {{/initialgrace}}
+    </div>
+
+    <div class="alert alert-info py-2 px-3 small mb-3">
+        {{privacynote}}
+    </div>
+
+    <div class="d-flex flex-column gap-2 mb-2" data-region="eg-checklist" aria-live="polite">
+        <div class="quizaccess-examguardian-check-item" data-check="js">
+            <div class="d-flex align-items-center gap-2">
+                <span class="quizaccess-examguardian-check-icon" data-role="icon" aria-hidden="true">&#9711;</span>
+                <span>{{check_js_label}}</span>
+            </div>
+            <span class="badge text-bg-secondary" data-role="status">{{status_pending}}</span>
+        </div>
+
+        <div class="quizaccess-examguardian-check-item" data-check="focus">
+            <div class="d-flex align-items-center gap-2">
+                <span class="quizaccess-examguardian-check-icon" data-role="icon" aria-hidden="true">&#9711;</span>
+                <span>{{check_focus_label}}</span>
+            </div>
+            <span class="badge text-bg-secondary" data-role="status">{{status_pending}}</span>
+        </div>
+
+        {{#requirefullscreen}}
+        <div class="quizaccess-examguardian-check-item" data-check="fullscreen">
+            <div class="d-flex align-items-center gap-2">
+                <span class="quizaccess-examguardian-check-icon" data-role="icon" aria-hidden="true">&#9711;</span>
+                <span>{{check_fullscreen_label}}</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-primary" data-action="eg-enter-fullscreen">
+                    {{enablefullscreen_btn}}
+                </button>
+                <span class="badge text-bg-secondary" data-role="status">{{status_pending}}</span>
+            </div>
+        </div>
+        {{/requirefullscreen}}
+    </div>
+</div>

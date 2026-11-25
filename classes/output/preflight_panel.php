@@ -1,0 +1,115 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace quizaccess_examguardian\output;
+
+use context;
+use quizaccess_examguardian\settings_manager;
+use renderable;
+use renderer_base;
+use stdClass;
+use templatable;
+
+/**
+ * Renderable preflight commitment and automated technical checklist panel.
+ *
+ * @package    quizaccess_examguardian
+ * @copyright  2026 Andrés Gaitán <andresjgaitan@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class preflight_panel implements renderable, templatable {
+
+    /** @var stdClass Effective quiz settings. */
+    private stdClass $settings;
+
+    /** @var context Quiz module context. */
+    private context $context;
+
+    /** @var bool Whether current user is previewing as teacher. */
+    private bool $ispreview;
+
+    /**
+     * Constructor.
+     *
+     * @param stdClass $settings
+     * @param context $context
+     * @param bool $ispreview
+     */
+    public function __construct(stdClass $settings, context $context, bool $ispreview = false) {
+        $this->settings = $settings;
+        $this->context = $context;
+        $this->ispreview = $ispreview;
+    }
+
+    /**
+     * Export data for Mustache template preflight_checklist.mustache.
+     *
+     * @param renderer_base $output
+     * @return stdClass
+     */
+    public function export_for_template(renderer_base $output): stdClass {
+        $isdeterrent = ($this->settings->profilemode === settings_manager::MODE_DETERRENT);
+        $maxwarnings = (int) $this->settings->maxwarnings;
+        $autoclose = !empty($this->settings->autoclose) && !$isdeterrent && $maxwarnings > 0;
+        $logincidents = !empty($this->settings->logincidents);
+
+        $intro = settings_manager::resolve_message(
+            $this->settings,
+            'preflightmessage',
+            'default_preflightmessage',
+            $this->context
+        );
+
+        $rules = [];
+        foreach (settings_manager::build_active_rules_summary($this->settings) as $text) {
+            $rules[] = ['text' => $text];
+        }
+
+        if ($logincidents) {
+            $privacynote = get_string('preflight_privacy_logging_on', 'quizaccess_examguardian');
+        } else {
+            $privacynote = get_string('preflight_privacy_logging_off', 'quizaccess_examguardian');
+        }
+
+        if ($isdeterrent || $maxwarnings <= 0) {
+            $limitnote = get_string('preflight_limit_none', 'quizaccess_examguardian');
+        } else if ($autoclose) {
+            $limitnote = get_string('preflight_limit_autoclose', 'quizaccess_examguardian', $maxwarnings);
+        } else {
+            $limitnote = get_string('preflight_limit_warning_only', 'quizaccess_examguardian', $maxwarnings);
+        }
+
+        return (object) [
+            'ispreview' => $this->ispreview,
+            'title' => get_string('preflight_title', 'quizaccess_examguardian'),
+            'intromessage' => $intro,
+            'hasrules' => !empty($rules),
+            'rules' => $rules,
+            'limitnote' => $limitnote,
+            'initialgrace' => !empty($this->settings->initialgrace) && !$isdeterrent,
+            'initialgracenote' => get_string('preflight_initial_grace_note', 'quizaccess_examguardian'),
+            'privacynote' => $privacynote,
+            'requirefullscreen' => !empty($this->settings->requirefullscreen),
+            'check_js_label' => get_string('preflight_check_js', 'quizaccess_examguardian'),
+            'check_focus_label' => get_string('preflight_check_focus', 'quizaccess_examguardian'),
+            'check_fullscreen_label' => get_string('preflight_check_fullscreen', 'quizaccess_examguardian'),
+            'enablefullscreen_btn' => get_string('preflight_enable_fullscreen', 'quizaccess_examguardian'),
+            'status_pending' => get_string('preflight_status_pending', 'quizaccess_examguardian'),
+            'noscript_warning' => get_string('noscript_warning', 'quizaccess_examguardian'),
+            'preview_badge' => get_string('preview_mode_badge', 'quizaccess_examguardian'),
+        ];
+    }
+}

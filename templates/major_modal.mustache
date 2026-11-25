@@ -1,0 +1,71 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    @template quizaccess_examguardian/major_modal
+
+    Blurred dark overlay modal for major violations, inactivity notice, fullscreen re-entry,
+    network alert, and authoritative auto-close.
+}}
+<div class="quizaccess-examguardian-overlay quizaccess-examguardian-overlay-blur"
+     role="alertdialog"
+     aria-modal="true"
+     aria-labelledby="eg-major-title"
+     data-region="eg-major-overlay">
+    <div class="quizaccess-examguardian-dialog">
+        <div class="quizaccess-examguardian-dialog-header">
+            <h2 id="eg-major-title" class="h5 mb-0">{{title}}</h2>
+            {{#hasbadge}}
+            <span class="badge {{badgeclass}}">{{badgetext}}</span>
+            {{/hasbadge}}
+        </div>
+        <div class="quizaccess-examguardian-dialog-body">
+            <p class="fw-semibold mb-2">{{eventdescription}}</p>
+            <p class="mb-2">{{bodytext}}</p>
+
+            {{#hasrulesline}}
+            <p class="small text-muted mb-2">{{rulesline}}</p>
+            {{/hasrulesline}}
+
+            {{#allowjustification}}
+            <div class="mt-2">
+                <button type="button"
+                        class="btn btn-link btn-sm p-0 text-decoration-underline"
+                        data-action="eg-toggle-justification"
+                        aria-expanded="false"
+                        aria-controls="eg-justification-panel">
+                    {{justificationlink}}
+                </button>
+                <div id="eg-justification-panel" class="quizaccess-examguardian-justification-box d-none" data-region="eg-justification-panel">
+                    <label for="eg-justification-input" class="form-label small fw-semibold mb-1">{{justificationlabel}}</label>
+                    <textarea id="eg-justification-input"
+                              class="form-control form-control-sm"
+                              rows="3"
+                              maxlength="300"
+                              data-region="eg-justification-input"
+                              placeholder="{{justificationplaceholder}}"></textarea>
+                    <div class="d-flex justify-content-between align-items-center mt-1 small text-muted">
+                        <span>{{timernote}}</span>
+                        <span data-region="eg-char-counter" aria-live="polite">0/300</span>
+                    </div>
+                    <p class="small text-muted mt-1 mb-0">{{art9note}}</p>
+                </div>
+            </div>
+            {{/allowjustification}}
+        </div>
+        <div class="quizaccess-examguardian-dialog-footer">
+            {{#allowjustification}}
+            <button type="button" class="btn btn-primary d-none" data-action="eg-submit-justification">
+                {{submitandreturnlabel}}
+            </button>
+            {{/allowjustification}}
+            <button type="button" class="btn btn-primary" data-action="eg-primary-action">
+                {{primarylabel}}
+            </button>
+        </div>
+    </div>
+</div>

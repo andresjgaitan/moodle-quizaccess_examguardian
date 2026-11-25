@@ -1,0 +1,47 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    @template quizaccess_examguardian/form_mode_selector
+
+    Quick profile mode selector cards for ExamGuardian inside mod_quiz_mod_form.
+}}
+<div class="mb-3 quizaccess-examguardian-mode-wrapper" data-region="eg-mode-wrapper">
+    <p class="form-label fw-semibold mb-2">{{selectlabel}}</p>
+    <div class="quizaccess-examguardian-mode-grid" role="radiogroup" aria-label="{{selectlabel}}">
+        {{#modes}}
+        <div class="quizaccess-examguardian-mode-card"
+             role="radio"
+             tabindex="0"
+             aria-checked="false"
+             data-action="eg-select-mode"
+             data-mode="{{key}}">
+            <div class="quizaccess-examguardian-mode-header">
+                <span class="quizaccess-examguardian-mode-title">
+                    {{title}}
+                    {{#recommended}}
+                    <span class="badge text-bg-primary ms-1">{{recommendedlabel}}</span>
+                    {{/recommended}}
+                </span>
+                <button type="button"
+                        class="quizaccess-examguardian-mode-help"
+                        data-action="eg-mode-help"
+                        data-bs-toggle="popover"
+                        data-bs-trigger="focus"
+                        data-bs-placement="top"
+                        data-bs-content="{{help}}"
+                        aria-label="{{title}} — {{help}}"
+                        title="{{help}}">?</button>
+            </div>
+            <span class="quizaccess-examguardian-mode-subtitle">{{subtitle}}</span>
+        </div>
+        {{/modes}}
+    </div>
+    <div class="mt-2 d-none" data-region="eg-custom-badge-container" aria-live="polite">
+        <span class="badge text-bg-warning text-dark">&#9998; {{custombadge}}</span>
+    </div>
+</div>

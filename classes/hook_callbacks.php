@@ -1,0 +1,75 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace quizaccess_examguardian;
+
+use core\hook\navigation\secondary_extend;
+use moodle_url;
+use navigation_node;
+
+/**
+ * Hook callbacks for quizaccess_examguardian.
+ *
+ * @package    quizaccess_examguardian
+ * @copyright  2026 Andrés Gaitán <andresjgaitan@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class hook_callbacks {
+
+    /**
+     * Inject the ExamGuardian incident report tab into the quiz secondary navigation.
+     *
+     * Visible to teachers/managers with viewreports capability whenever ExamGuardian is enabled
+     * on the quiz OR historical incident records still exist for the quiz.
+     *
+     * @param secondary_extend $hook
+     * @return void
+     */
+    public static function extend_secondary_navigation(secondary_extend $hook): void {
+        global $PAGE;
+
+        $cm = $PAGE->cm;
+        if (!$cm || $cm->modname !== 'quiz') {
+            return;
+        }
+
+        $context = $cm->context;
+        if (!has_capability('quizaccess/examguardian:viewreports', $context)) {
+            return;
+        }
+
+        $quizid = (int) $cm->instance;
+        $settings = settings_manager::get_quiz_settings($quizid);
+        $enabled = $settings && !empty($settings->enabled);
+
+        if (!$enabled && !settings_manager::has_historical_data($quizid)) {
+            return;
+        }
+
+        $secondary = $hook->get_secondaryview();
+        $url = new moodle_url('/mod/quiz/accessrule/examguardian/report.php', ['id' => $cm->id]);
+
+        $node = navigation_node::create(
+            get_string('nav_report', 'quizaccess_examguardian'),
+            $url,
+            navigation_node::TYPE_CUSTOM,
+            null,
+            'quizaccess_examguardian_report'
+        );
+
+        $secondary->add_node($node);
+    }
+}
