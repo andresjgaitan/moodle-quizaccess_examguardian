@@ -28,7 +28,7 @@ $string['pluginname'] = 'ExamGuardian';
 
 // Capabilities (docente / administración).
 $string['examguardian:configure'] = 'Configurar los ajustes de ExamGuardian en un cuestionario';
-$string['examguardian:manageincidents'] = 'Cancelar faltas y borrar registros de incidencias de ExamGuardian';
+$string['examguardian:manageincidents'] = 'Cancelar incidencias y borrar registros de incidencias de ExamGuardian';
 $string['examguardian:viewreports'] = 'Ver y exportar el panel de incidencias de ExamGuardian';
 
 // Administración global.
@@ -66,13 +66,13 @@ $string['overwrite_confirm_body'] = 'Has modificado manualmente una o varias opc
 $string['overwrite_confirm_yes'] = 'Aplicar modo';
 
 $string['logincidents'] = 'Guardar registro de incidencias cometidas por los alumnos durante un intento.';
-$string['logincidents_help'] = "Guarda un registro mínimo de cada incidencia (fecha y hora, tipo de evento, tiempo fuera y la breve nota opcional del alumno) para consultarlo después en el panel docente.\n\nSi se desactiva, los avisos seguirán mostrándose durante el examen, pero no se guardará ningún dato ni habrá informe disponible.";
-$string['warning_volatile_autoclose'] = 'Aviso: El registro de incidencias está desactivado mientras la entrega automática está activada. Al no guardarse datos en la base de datos, el contador de avisos funcionará únicamente en la sesión actual del navegador y no aparecerá en el panel docente.';
+$string['logincidents_help'] = "Guarda un registro mínimo de cada incidencia (fecha y hora, tipo de evento, tiempo fuera y la breve nota opcional del alumno) para consultarlo después en el panel docente.\n\nSi se desactiva, los mensajes seguirán mostrándose durante el examen, pero no se guardará ningún dato ni habrá informe disponible.";
+$string['warning_volatile_autoclose'] = 'Aviso: El registro de incidencias está desactivado mientras la entrega automática está activada. Al no guardarse datos en la base de datos, el contador de incidencias funcionará únicamente en la sesión actual del navegador y no aparecerá en el panel docente.';
 
 // Cabeceras de acordeones de ajuste fino.
 $string['group_content_prevention'] = '1. Protección del contenido';
-$string['group_environment_focus'] = '2. Entorno del examen y foco';
-$string['group_limits_consequences'] = '3. Límite de avisos y consecuencias';
+$string['group_environment_focus'] = '2. Entorno del examen (ventanas y pantalla completa)';
+$string['group_limits_consequences'] = '3. Límite de incidencias y consecuencias';
 $string['group_custom_messages'] = '4. Mensajes personalizables';
 
 // Grupo 1: etiquetas amigables y ayudas con saltos de línea y frase final unificada.
@@ -104,17 +104,17 @@ $string['detectoverlays_help'] = "Oculta y avisa ante paneles flotantes grandes 
 $string['requirefullscreen'] = 'Exigir pantalla completa durante el examen';
 $string['requirefullscreen_help'] = "Solicita al alumno activar pantalla completa al entrar al examen y mantenerla durante el intento.\n\nAl cambiar de página en un cuestionario multipágina se ofrece una reentrada guiada en un clic sin penalización.\n\nSe contabiliza como incidencia grave.";
 
-$string['detectfocus'] = 'Detectar cambio de pestaña o ventana';
-$string['detectfocus_help'] = "Detecta cuando el alumno cambia de pestaña o sale de la ventana del examen durante más segundos que el margen de cortesía.\n\nLas notificaciones fugaces del sistema por debajo del margen se ignoran.\n\nSe contabiliza como incidencia grave.";
+$string['detectfocus'] = 'Detectar si el alumno cambia de ventana o pestaña';
+$string['detectfocus_help'] = "Esta opción obliga al alumno a permanecer con la ventana del examen activa.\n\nUn alumno podría intentar usar otro programa para hacer capturas o consultar información en internet.\n\nSe contabiliza como incidencia grave.";
 
-$string['focusgrace'] = 'Margen de cortesía (segundos)';
-$string['focusgrace_help'] = "Segundos permitidos antes de que una pérdida breve de foco (como una notificación del sistema operativo) cuente como incidencia.\n\nRango permitido: 0 a 60 segundos.";
+$string['focusgrace'] = 'Tiempo de cortesía antes de emitir mensaje (segundos)';
+$string['focusgrace_help'] = "Tiempo que pasa desde que se detecta un cambio de pestaña y se muestra el mensaje y se guarda la incidencia.\n\nEste margen puede ser necesario si por ejemplo el alumno cierra una notificación inesperada de otro programa.\n\nSe contabiliza como incidencia grave.";
 
 $string['detectinactivity'] = 'Detectar inactividad prolongada';
-$string['detectinactivity_help'] = "Muestra un aviso calmado si no hay interacción de teclado, ratón o desplazamiento durante el tiempo configurado.\n\nSe registra como informativo si el registro de incidencias está activado.\n\nNo se contabiliza como incidencia grave.";
+$string['detectinactivity_help'] = "Un alumno podría estar usando otro dispositivo para hacer trampas, como otro ordenador para escribir preguntas, o tomando una foto con el móvil. Esto puede suponer una sospecha de trampa.\n\nEl sistema emite un mensaje amistoso.\n\nNo se contabiliza como incidencia grave ni se guarda en el registro.";
 
 $string['inactivityseconds'] = 'Tiempo de inactividad (segundos)';
-$string['inactivityseconds_help'] = "Segundos sin interacción antes de mostrar el aviso de inactividad.\n\nValor por defecto: 15 segundos (rango: 5 a 300 segundos).";
+$string['inactivityseconds_help'] = "Segundos sin interacción antes de mostrar el mensaje amistoso de inactividad.\n\nValor por defecto: 15 segundos (rango: 5 a 300 segundos).";
 
 $string['detectsession'] = 'Impedir abrir el examen en varias pestañas o dispositivos a la vez';
 $string['detectsession_help'] = "Verifica en el servidor que solo haya una pestaña o sesión activa abierta sobre el mismo intento simultáneamente.\n\nRequiere que el registro de incidencias esté activado.\n\nSe contabiliza como incidencia grave.";
@@ -123,32 +123,32 @@ $string['heartbeatinterval'] = 'Comprobación periódica de conexión (segundos)
 $string['heartbeatinterval_help'] = "Frecuencia con la que se comprueba la conexión con el servidor (rango: 10 a 60 segundos).\n\nUn corte prolongado genera una alerta técnica para el docente sin expulsar nunca al alumno.";
 
 // Grupo 3: etiquetas amigables y ayudas con saltos de línea.
-$string['initialgrace'] = 'Primer aviso sin penalización';
-$string['initialgrace_help'] = "Cuando está activo, el primer aviso grave informa al alumno y queda registrado como «Gracia inicial» sin contar para el límite de avisos.\n\nA partir del segundo aviso grave cuenta con normalidad.";
+$string['initialgrace'] = 'Primera incidencia sin penalización';
+$string['initialgrace_help'] = "El primer mensaje cuando se detecta alguna incidencia no suma en el recuento de incidencias.\n\nFunciona como aviso de gracia.";
 
-$string['maxwarnings'] = 'Máximo de avisos permitidos';
-$string['maxwarnings_help'] = "Número máximo de avisos activos permitidos por intento (0 = sin límite).\n\nEl contador es independiente para cada intento y arranca en 0 en un nuevo intento.";
+$string['maxwarnings'] = 'Máximo de incidencias permitidas';
+$string['maxwarnings_help'] = "Número máximo de incidencias activas permitidas por intento (0 = sin límite).\n\nEl contador es independiente para cada intento y arranca en 0 en un nuevo intento.";
 
-$string['autoclose'] = 'Entregar el examen automáticamente al alcanzar el límite';
-$string['autoclose_help'] = "Cuando está activo y los avisos alcanzan el límite máximo, el servidor entrega el intento calificando las respuestas guardadas y redirige a la revisión según la configuración de Moodle.\n\nNunca fuerza calificación 0.";
+$string['autoclose'] = 'Entregar el examen automáticamente al alcanzar el límite de incidencias permitidas';
+$string['autoclose_help'] = "Cuando está activo y las incidencias alcanzan el límite máximo permitido, el servidor entrega el intento calificando las respuestas guardadas y redirige a la revisión según la configuración de Moodle.\n\nNunca fuerza calificación 0.";
 
-// Grupo 4: 5 mensajes personalizables.
+// Grupo 4: 4 mensajes personalizables.
 $string['preflightmessage'] = 'Mensaje de la pantalla previa';
-$string['preflightmessage_help'] = "Texto mostrado antes de iniciar el intento.\n\nSi lo dejas sin cambios (o vacío), se mostrará automáticamente el texto predeterminado en el idioma de cada alumno (Inglés / Español). Compatible con filtros Multi-idioma de Moodle.";
+$string['preflightmessage_help'] = "Texto mostrado antes de iniciar el intento (se reutiliza también en la consola del navegador).\n\nSi lo dejas sin cambios (o vacío), se mostrará automáticamente el texto predeterminado en el idioma de cada alumno (Inglés / Español). Compatible con filtros Multi-idioma de Moodle.";
 
-$string['modalmessage'] = 'Mensaje del modal de aviso';
-$string['modalmessage_help'] = "Texto mostrado en los modales de avisos graves.\n\nSi lo dejas sin cambios (o vacío), se usará automáticamente el mensaje predeterminado en el idioma de cada alumno.";
+$string['modalmessage'] = 'Mensaje del modal de incidencia';
+$string['modalmessage_help'] = "Texto mostrado en los modales de incidencias graves.\n\nSi lo dejas sin cambios (o vacío), se usará automáticamente el mensaje predeterminado en el idioma de cada alumno.";
 
 $string['inactivitymessage'] = 'Mensaje de aviso por inactividad';
 $string['inactivitymessage_help'] = "Texto mostrado cuando se detecta inactividad prolongada.\n\nSi lo dejas sin cambios (o vacío), se usará automáticamente el texto predeterminado en el idioma de cada alumno.";
 
-$string['closedmessage'] = 'Mensaje al agotar el límite de avisos';
-$string['closedmessage_help'] = "Texto mostrado cuando se alcanza el máximo de avisos y el intento se entrega automáticamente.\n\nSi lo dejas sin cambios (o vacío), se usará automáticamente el texto predeterminado en el idioma de cada alumno.";
+$string['closedmessage'] = 'Mensaje al agotar el límite de incidencias';
+$string['closedmessage_help'] = "Texto mostrado cuando se alcanza el máximo de incidencias permitidas y el intento se entrega automáticamente.\n\nSi lo dejas sin cambios (o vacío), se usará automáticamente el texto predeterminado en el idioma de cada alumno.";
 
 $string['consolemessage'] = 'Mensaje en la consola del navegador';
-$string['consolemessage_help'] = "Aviso respetuoso de integridad académica impreso en la consola de herramientas de desarrollo.\n\nSi lo dejas sin cambios (o vacío), se usará automáticamente el texto predeterminado en el idioma de cada alumno.";
+$string['consolemessage_help'] = "Aviso de integridad académica impreso en la consola de herramientas de desarrollo.";
 
-$string['technical_honesty_note'] = 'Nota técnica: Las detecciones en navegador son medidas orientativas diseñadas para navegadores de escritorio modernos (Chrome, Edge, Firefox, etc.). En teléfonos móviles y tabletas el funcionamiento puede ser parcial (por ejemplo, la pantalla completa no está soportada en iPhone/iOS). No detectan dispositivos externos ni herramientas de captura del sistema operativo y no sustituyen a un entorno supervisado ni a navegadores de quiosco como Safe Exam Browser (SEB). Este plugin no graba la pantalla ni captura audio del micrófono ni vídeo de la cámara del usuario.';
+$string['technical_honesty_note'] = "Nota técnica: Las detecciones en navegador son medidas orientativas diseñadas para navegadores de escritorio modernos (Chrome, Edge, Firefox, etc.). En teléfonos móviles y tabletas el funcionamiento puede ser parcial (por ejemplo, la pantalla completa no está soportada en iPhone/iOS).\n\nNo detectan dispositivos externos ni herramientas de captura del sistema operativo y no sustituyen a un entorno supervisado ni a navegadores de quiosco como Safe Exam Browser (SEB).\n\nEste plugin no graba la pantalla ni captura audio del micrófono ni vídeo de la cámara del usuario.";
 $string['validation_range'] = 'El valor debe estar comprendido entre {$a->min} y {$a->max}.';
 
 // Vista del cuestionario y navegación (textos de alumno 100 % neutros sin marca del plugin).
@@ -159,30 +159,30 @@ $string['view_historical_report_link'] = 'Ver datos históricos de incidencias d
 
 // Resumen dinámico de normas (vista alumno, sin marca).
 $string['rule_summary_fullscreen'] = 'Al entrar al examen se te pedirá activar pantalla completa en un clic y mantenerla activa (con reentrada guiada entre páginas sin penalización).';
-$string['rule_summary_focus'] = 'Permanecer en la pestaña y ventana del examen (margen de cortesía de {$a} s para notificaciones breves).';
+$string['rule_summary_focus'] = 'Permanecer en la pestaña y ventana del examen (tiempo de cortesía de {$a} s para notificaciones breves).';
 $string['rule_summary_content'] = 'No copiar, cortar, abrir menú contextual ni arrastrar enunciados (las cajas de respuesta y preguntas de arrastrar y soltar funcionan con normalidad).';
 $string['rule_summary_paste'] = 'No pegar texto externo en campos de respuesta abierta.';
 $string['rule_summary_print_capture'] = 'Impresión, guardado de la página y tecla de captura de pantalla restringidos.';
 $string['rule_summary_devtools'] = 'Herramientas de inspección del código y sus atajos restringidos.';
 $string['rule_summary_overlays'] = 'Paneles flotantes inyectados por extensiones externas restringidos.';
-$string['rule_summary_inactivity'] = 'Aviso informativo si se superan {$a} s de inactividad (no suma falta).';
+$string['rule_summary_inactivity'] = 'Mensaje amistoso si se superan {$a} s de inactividad (no suma incidencia ni se guarda).';
 $string['rule_summary_session'] = 'Solo se permite una pestaña o sesión activa simultánea por intento.';
 
 // Mensajes predeterminados bilingües (vista alumno, 100 % sin marca).
-$string['default_preflightmessage'] = 'Esta evaluación aplica medidas de supervisión del examen para garantizar condiciones justas para todo el alumnado. Revisa las normas activas antes de comenzar:';
+$string['default_preflightmessage'] = "Importante: esta evaluación incluye técnicas para detectar posibles trampas y garantizar condiciones justas para todo el alumnado.\n\nAl realizar esta evaluación, te comprometes a actuar con honestidad e integridad profesional, completando el trabajo por ti mismo sin recurrir a ayudas no autorizadas.\n\nRevisa las normas activas antes de comenzar:";
 $string['default_modalmessage'] = 'Por favor, permanece dentro del entorno del examen y respeta las normas activas para continuar tu intento con normalidad.';
 $string['default_inactivitymessage'] = 'Se ha detectado una inactividad durante la realización de esta prueba que podría considerarse sospechosa. Por favor, retome la actividad cuanto antes.';
-$string['default_closedmessage'] = 'Se ha alcanzado el límite de avisos configurado para este examen. Tu intento se ha entregado automáticamente conservando todas las respuestas guardadas. Pulsa «Continuar» para ir a la revisión del intento.';
-$string['default_consolemessage'] = 'Estás realizando una evaluación supervisada en Moodle. El uso de las herramientas de desarrollo durante este cuestionario está desaconsejado por las normas de integridad académica del curso y puede quedar registrado para su revisión docente.';
+$string['default_closedmessage'] = "Se ha alcanzado el límite de incidencias anti trampas detectadas para este examen.\n\nTu intento se ha entregado automáticamente conservando todas las respuestas guardadas.\n\nPulsa «Continuar» para ir a la revisión del intento.";
+$string['default_consolemessage'] = "Importante: esta evaluación incluye técnicas para detectar posibles trampas y garantizar condiciones justas para todo el alumnado.\n\nAl realizar esta evaluación, te comprometes a actuar con honestidad e integridad profesional, completando el trabajo por ti mismo sin recurrir a ayudas no autorizadas.";
 $string['console_warning_title'] = 'Aviso de supervisión del examen';
 
 // Pantalla previa (vista alumno, 100 % sin marca salvo aviso de vista previa docente).
 $string['preflight_title'] = 'Condiciones de supervisión del examen';
-$string['preflight_limit_none'] = 'En este cuestionario los avisos no acumulan penalizaciones ni cierran el intento automáticamente.';
-$string['preflight_limit_warning_only'] = 'Límite orientativo configurado: {$a} avisos activos (tu intento no se cerrará automáticamente, pero el profesorado podrá revisar las incidencias).';
-$string['preflight_limit_autoclose'] = 'Límite configurado: {$a} avisos activos. Si se alcanza este límite, el intento se entregará automáticamente conservando todas tus respuestas guardadas.';
-$string['preflight_initial_grace_note'] = 'Primer aviso sin penalización activo: el primer aviso informa sin contar para el límite.';
-$string['preflight_privacy_logging_on'] = 'Aviso de privacidad: Si se produce un evento supervisado, se guardarán únicamente la fecha y hora, el tipo de evento, el tiempo fuera (si aplica) y la breve nota opcional que envíes para revisión docente. No se guardan huellas del dispositivo, portapapeles ni nombres de extensiones. Los registros se borran automáticamente al eliminar el intento o el cuestionario.';
+$string['preflight_limit_none'] = 'En este cuestionario las incidencias no acumulan penalizaciones ni cierran el intento automáticamente.';
+$string['preflight_limit_warning_only'] = 'Límite orientativo configurado: {$a} incidencias activas (tu intento no se cerrará automáticamente, pero el profesorado podrá revisar las incidencias).';
+$string['preflight_limit_autoclose'] = 'Límite configurado: {$a} incidencias activas. Si se alcanza este límite, el intento se entregará automáticamente conservando todas tus respuestas guardadas.';
+$string['preflight_initial_grace_note'] = 'Primera incidencia sin penalización activa: el primer mensaje funciona como aviso de gracia sin contar para el límite.';
+$string['preflight_privacy_logging_on'] = 'Aviso de privacidad: Si se produce una incidencia supervisada, se guardarán únicamente la fecha y hora, el tipo de evento, el tiempo fuera (si aplica) y la breve nota opcional que envíes para revisión docente. No se guardan huellas del dispositivo, portapapeles ni nombres de extensiones. Los registros se borran automáticamente al eliminar el intento o el cuestionario.';
 $string['preflight_privacy_logging_off'] = 'Aviso de privacidad: El registro de incidencias está desactivado en este cuestionario. No se guarda ningún dato personal de incidencias en la base de datos de Moodle.';
 $string['preflight_check_js'] = 'JavaScript y conexión preparados';
 $string['preflight_check_focus'] = 'Ventana del examen activa en primer plano';
@@ -197,35 +197,35 @@ $string['preview_mode_notice'] = 'Modo vista previa docente: las restricciones y
 // Avisos y modales durante el intento y revisión (vista alumno, 100 % sin marca).
 $string['minor_notice_title'] = 'Acción no permitida';
 $string['minor_nocount_badge'] = 'Aviso';
-$string['minor_nocount_note'] = 'Este aviso no descuenta oportunidades.';
+$string['minor_nocount_note'] = 'Este aviso no contabiliza como incidencia.';
 $string['minor_msg_right_click'] = 'El menú contextual con clic derecho está desactivado durante esta evaluación.';
-$string['minor_msg_selection'] = 'La selección o arrastre de enunciados está desactivada durante esta evaluación.';
+$string['minor_msg_selection'] = 'La selección de texto o el arrastre de contenido están desactivados durante esta evaluación.';
 $string['minor_msg_paste'] = 'Pegar texto externo en las cajas de respuesta está desactivado durante esta evaluación.';
 $string['review_copy_blocked'] = 'No puedes copiar esta información.';
 $string['btn_understood'] = 'Entendido';
 
-$string['modal_title_warning'] = 'Aviso de supervisión';
-$string['modal_title_grace'] = 'Primer aviso (sin penalización)';
+$string['modal_title_warning'] = 'Incidencia detectada';
+$string['modal_title_grace'] = 'Primera incidencia (aviso de gracia)';
 $string['modal_title_deterrent'] = 'Recordatorio de normas';
-$string['modal_title_closed'] = 'Intento entregado automáticamente';
+$string['modal_title_closed'] = 'Intento entregado automáticamente — límite de incidencias alcanzado';
 $string['modal_title_inactivity'] = 'Aviso de inactividad';
 $string['modal_title_fullscreen_reentry'] = 'Pantalla completa requerida';
 $string['modal_title_network'] = 'Interrupción de conexión detectada';
 
-$string['modal_badge_grace'] = 'Primer aviso · 0 descontadas';
+$string['modal_badge_grace'] = 'Aviso de gracia · 0 contabilizadas';
 $string['modal_badge_deterrent'] = 'Informativo';
 $string['modal_badge_closed'] = 'Límite alcanzado';
-$string['modal_badge_inactivity'] = 'No descuenta';
+$string['modal_badge_inactivity'] = 'No contabiliza';
 $string['modal_badge_reentry'] = 'Sin penalización';
 $string['modal_badge_network'] = 'Aviso técnico';
-$string['modal_badge_counter'] = 'Aviso {$a->current} de {$a->max}';
+$string['modal_badge_counter'] = 'Incidencia {$a->current} de {$a->max}';
 
-$string['modal_body_grace'] = 'Hemos detectado una acción fuera de las normas de la evaluación. Este primer aviso no cuenta para el límite. Pulsa «Volver al test» para continuar.';
+$string['modal_body_grace'] = 'Hemos detectado una acción fuera de las normas de la evaluación. Esta primera incidencia funciona como aviso de gracia y no cuenta para el límite. Pulsa «Volver al test» para continuar.';
 $string['modal_body_deterrent'] = 'Recuerda respetar las normas de la evaluación. Este recordatorio no penaliza ni cierra tu intento.';
-$string['modal_body_remaining'] = 'Se ha registrado el aviso {$a->current} de {$a->max}. Te queda(n) {$a->remaining} oportunidad(es) antes de que el intento se entregue automáticamente conservando tus respuestas guardadas.';
-$string['modal_body_no_autoclose'] = 'Se ha registrado el aviso {$a->current} de {$a->max}. Tu intento continúa abierto y el profesorado podrá revisar este aviso.';
-$string['modal_body_closed'] = 'Se ha alcanzado el límite de avisos configurado para este examen. Tu intento se ha entregado automáticamente conservando todas las respuestas guardadas. Pulsa «Continuar» para ir a la revisión del intento.';
-$string['modal_body_reentry'] = 'Para ver las preguntas del examen, activa el modo de pantalla completa. Iniciar el test o cambiar de página no cuenta como falta.';
+$string['modal_body_remaining'] = 'Se ha registrado la incidencia {$a->current} de {$a->max}. Te queda(n) {$a->remaining} oportunidad(es) antes de que el intento se entregue automáticamente conservando tus respuestas guardadas.';
+$string['modal_body_no_autoclose'] = 'Se ha registrado la incidencia {$a->current} de {$a->max}. Tu intento continúa abierto y el profesorado podrá revisar esta incidencia.';
+$string['modal_body_closed'] = "Se ha alcanzado el límite de incidencias anti trampas detectadas para este examen.\n\nTu intento se ha entregado automáticamente conservando todas las respuestas guardadas.\n\nPulsa «Continuar» para ir a la revisión del intento.";
+$string['modal_body_reentry'] = 'Para ver las preguntas del examen, activa el modo de pantalla completa. Iniciar el test o cambiar de página no cuenta como incidencia.';
 $string['modal_body_network'] = 'No se ha podido comunicar momentáneamente con el servidor de Moodle. Tu intento NO se ha cerrado; comprueba tu conexión y pulsa «Volver al test».';
 
 $string['btn_return_test'] = 'Volver al test';
@@ -272,9 +272,9 @@ $string['report_empty'] = 'No se han registrado incidencias en este cuestionario
 
 $string['col_details'] = 'Detalles';
 $string['col_student'] = 'Alumno';
-$string['col_violations'] = 'Faltas activas';
+$string['col_violations'] = 'Incidencias activas';
 $string['col_attempt'] = 'Intento';
-$string['col_last_incident'] = 'Última falta';
+$string['col_last_incident'] = 'Última incidencia';
 $string['col_datetime'] = 'Fecha y hora';
 $string['col_event'] = 'Evento detectado';
 $string['col_duration'] = 'Tiempo fuera';
@@ -290,7 +290,7 @@ $string['badge_autoclosed'] = 'Entrega automática';
 $string['attempt_number'] = 'Intento {$a}';
 $string['duration_seconds'] = '{$a} s';
 $string['toggle_details'] = 'Mostrar u ocultar detalle de incidencias';
-$string['cancel_incident_btn'] = 'Descontar / Cancelar falta';
+$string['cancel_incident_btn'] = 'Descontar / Cancelar incidencia';
 $string['cancelledby_anonymised'] = 'Docente anterior (anonimizado)';
 
 $string['export_csv'] = 'Exportar CSV';
@@ -312,7 +312,7 @@ $string['privacy:metadata:quizaccess_examguardian_att:quizid'] = 'El ID del cues
 $string['privacy:metadata:quizaccess_examguardian_att:attemptid'] = 'El ID del intento del cuestionario.';
 $string['privacy:metadata:quizaccess_examguardian_att:userid'] = 'El ID del estudiante que realiza el intento.';
 $string['privacy:metadata:quizaccess_examguardian_att:lastheartbeat'] = 'La marca temporal del último heartbeat de integridad recibido.';
-$string['privacy:metadata:quizaccess_examguardian_att:autoclosed'] = 'Indica si el intento fue entregado automáticamente al alcanzar el límite de avisos.';
+$string['privacy:metadata:quizaccess_examguardian_att:autoclosed'] = 'Indica si el intento fue entregado automáticamente al alcanzar el límite de incidencias.';
 $string['privacy:metadata:quizaccess_examguardian_att:timecreated'] = 'La fecha y hora de inicio de la supervisión del intento.';
 $string['privacy:metadata:quizaccess_examguardian_att:timemodified'] = 'La fecha y hora de la última actualización del estado de supervisión.';
 
@@ -323,8 +323,8 @@ $string['privacy:metadata:quizaccess_examguardian_log:userid'] = 'El ID del estu
 $string['privacy:metadata:quizaccess_examguardian_log:eventtype'] = 'El código tipificado del evento de supervisión detectado.';
 $string['privacy:metadata:quizaccess_examguardian_log:severity'] = 'El nivel de severidad del evento (minor, major o technical).';
 $string['privacy:metadata:quizaccess_examguardian_log:status'] = 'El estado de la incidencia (activa, gracia inicial, cancelada por el profesor, informativo o alerta técnica).';
-$string['privacy:metadata:quizaccess_examguardian_log:duration'] = 'Duración opcional en segundos fuera de foco o en inactividad.';
+$string['privacy:metadata:quizaccess_examguardian_log:duration'] = 'Duración opcional en segundos fuera de foco.';
 $string['privacy:metadata:quizaccess_examguardian_log:justification'] = 'Nota breve opcional en texto plano enviada por el estudiante (máximo 300 caracteres).';
-$string['privacy:metadata:quizaccess_examguardian_log:cancelledby'] = 'El ID del docente que canceló o descontó la falta (se anonimiza a 0 si se elimina la cuenta del docente).';
-$string['privacy:metadata:quizaccess_examguardian_log:timecancelled'] = 'La fecha y hora en la que un docente canceló la falta.';
+$string['privacy:metadata:quizaccess_examguardian_log:cancelledby'] = 'El ID del docente que canceló o descontó la incidencia (se anonimiza a 0 si se elimina la cuenta del docente).';
+$string['privacy:metadata:quizaccess_examguardian_log:timecancelled'] = 'La fecha y hora en la que un docente canceló la incidencia.';
 $string['privacy:metadata:quizaccess_examguardian_log:timecreated'] = 'La fecha y hora exacta en que se registró la incidencia.';

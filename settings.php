@@ -185,7 +185,7 @@ if ($ADMIN->fulltree) {
         get_string('admin_messages_bilingual_note', 'quizaccess_examguardian')
     ));
 
-    foreach (settings_manager::MESSAGE_FIELDS as $msgfield) {
+    foreach (['preflightmessage', 'modalmessage', 'inactivitymessage', 'closedmessage'] as $msgfield) {
         $settings->add(new admin_setting_configtextarea(
             'quizaccess_examguardian/default_' . $msgfield,
             get_string($msgfield, 'quizaccess_examguardian'),

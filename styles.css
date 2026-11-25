@@ -1,6 +1,10 @@
 /**
  * Encapsulated Bootstrap 5 theme-agnostic styles for quizaccess_examguardian.
  *
+ * Verified against Moodle 5.3 LTS Boost core_form templates:
+ * - element-advcheckbox.mustache (.col-md-9.checkbox > .form-check)
+ * - element-template.mustache (.col-md-3.col-form-label + .col-md-9.felement)
+ *
  * @package    quizaccess_examguardian
  * @copyright  2026 Andrés Gaitán <andresjgaitan@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -10,44 +14,28 @@
 .quizaccess-examguardian-fullwidth-check .fitem {
     margin-left: 0;
     margin-right: 0;
+    margin-bottom: 0.65rem;
 }
 
 .quizaccess-examguardian-fullwidth-check .fitem > .col-form-label,
 .quizaccess-examguardian-fullwidth-check .fitem > .col-md-3 {
-    display: none;
+    display: none !important;
 }
 
-.quizaccess-examguardian-fullwidth-check .fitem > .felement,
-.quizaccess-examguardian-fullwidth-check .fitem > .col-md-9 {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    align-items: flex-start !important;
-    gap: 0.35rem;
-    flex: 0 0 100%;
-    max-width: 100%;
-    padding-left: 0;
-}
-
-.quizaccess-examguardian-fullwidth-check .fitem > .felement > label,
-.quizaccess-examguardian-fullwidth-check .fitem > .felement > .form-check {
-    flex: 0 1 auto;
-    min-width: 0;
-    white-space: normal;
-    margin-bottom: 0;
-}
-
-.quizaccess-examguardian-fullwidth-check .fitem > .felement > a.btn,
-.quizaccess-examguardian-fullwidth-check .fitem > .felement > span:has(a.btn),
-.quizaccess-examguardian-fullwidth-check .fitem > .felement > span:has(.icon) {
-    flex: 0 0 auto;
-    margin-top: 0.1rem;
-    margin-left: 0 !important;
+.quizaccess-examguardian-fullwidth-check .fitem > .col-md-9,
+.quizaccess-examguardian-fullwidth-check .fitem > .checkbox {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
 }
 
 .quizaccess-examguardian-grid2 {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 0.35rem 1.5rem;
+    gap: 0.5rem 1.75rem;
+    align-items: start;
 }
 
 @media (min-width: 768px) {
@@ -57,92 +45,132 @@
 }
 
 .quizaccess-examguardian-grid2 .fitem {
-    margin-left: 0;
-    margin-right: 0;
-    margin-bottom: 0.65rem;
-    align-items: flex-start;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    margin: 0 0 0.65rem 0;
+    padding: 0;
 }
 
-.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .col-form-label,
-.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .col-md-3,
-.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .col-form-label,
-.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .col-md-3 {
-    display: none;
+/* Advcheckbox rows inside fullwidth or 2-column grid: hide empty left col-md-3, keep ? always inline to the right. */
+.quizaccess-examguardian-grid2 .fitem:has(.checkbox) > .col-form-label,
+.quizaccess-examguardian-grid2 .fitem:has(.checkbox) > .col-md-3 {
+    display: none !important;
 }
 
-.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .felement,
-.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .col-md-9,
-.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .felement,
-.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .col-md-9 {
+.quizaccess-examguardian-grid2 .fitem:has(.checkbox) > .col-md-9,
+.quizaccess-examguardian-grid2 .fitem:has(.checkbox) > .checkbox {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+
+.quizaccess-examguardian-fullwidth-check .form-check,
+.quizaccess-examguardian-grid2 .form-check {
     display: flex !important;
     flex-wrap: nowrap !important;
     align-items: flex-start !important;
-    gap: 0.35rem;
-    flex: 0 0 100%;
-    max-width: 100%;
-    padding-left: 0;
-    padding-right: 0;
+    gap: 0.4rem;
+    padding-left: 0 !important;
+    margin-bottom: 0;
+    min-width: 0;
+    width: 100%;
 }
 
-.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .felement > label,
-.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .felement > .form-check,
-.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .felement > label,
-.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .felement > .form-check {
+.quizaccess-examguardian-fullwidth-check .form-check > .form-check-input,
+.quizaccess-examguardian-grid2 .form-check > .form-check-input {
+    float: none !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    margin-top: 0.25rem;
+    flex: 0 0 auto;
+}
+
+.quizaccess-examguardian-fullwidth-check .form-check > label,
+.quizaccess-examguardian-fullwidth-check .form-check > span,
+.quizaccess-examguardian-grid2 .form-check > label,
+.quizaccess-examguardian-grid2 .form-check > span {
     flex: 0 1 auto;
     min-width: 0;
     white-space: normal;
     margin-bottom: 0;
+    cursor: pointer;
 }
 
-.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .felement > a.btn,
-.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .felement > span:has(a.btn),
-.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .felement > span:has(.icon),
-.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .felement > a.btn,
-.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .felement > span:has(a.btn),
-.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .felement > span:has(.icon) {
+.quizaccess-examguardian-fullwidth-check .form-check > div,
+.quizaccess-examguardian-grid2 .form-check > div {
     flex: 0 0 auto;
-    margin-top: 0.1rem;
     margin-left: 0 !important;
+    margin-top: 0.05rem;
 }
 
-/* Preserve paragraph line breaks inside ExamGuardian mode help popovers (safe, no HTML injection). */
-.quizaccess-examguardian-popover .popover-body {
-    white-space: pre-line;
-}
-
+/* Text / numeric rows inside 2-column grid: stack label+? above compact input with flex-basis: auto (zero overlap). */
 .quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]),
 .quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) {
-    flex-direction: column;
-    align-items: flex-start;
+    display: flex !important;
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    align-items: flex-start !important;
 }
 
 .quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) > .col-form-label,
 .quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) > .col-md-3,
 .quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) > .col-form-label,
 .quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) > .col-md-3 {
-    flex: 0 0 100%;
-    max-width: 100%;
-    width: 100%;
-    padding-left: 0;
-    padding-right: 0;
-    padding-bottom: 0.25rem;
-    text-align: left;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: flex-start !important;
     justify-content: flex-start !important;
+    gap: 0.35rem;
+    text-align: left !important;
+    padding: 0 0 0.25rem 0 !important;
+}
+
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) > .col-form-label > label,
+.quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) > .col-form-label > label {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: normal;
+    margin-bottom: 0;
+}
+
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) .form-label-addon,
+.quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) .form-label-addon {
+    flex: 0 0 auto;
+    margin-left: 0 !important;
 }
 
 .quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) > .felement,
 .quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) > .col-md-9,
 .quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) > .felement,
 .quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) > .col-md-9 {
-    flex: 0 0 100%;
-    max-width: 100%;
-    width: 100%;
-    padding-left: 0;
-    padding-right: 0;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
 }
 
 .quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) input[type="text"] {
     max-width: 110px;
+}
+
+/* Preserve paragraph line breaks safely (no HTML injection) in popovers and student messages. */
+.quizaccess-examguardian-popover .popover-body,
+.quizaccess-examguardian-multiline {
+    white-space: pre-line;
+}
+
+.quizaccess-examguardian-honesty-note p {
+    margin-bottom: 0.5rem;
+}
+
+.quizaccess-examguardian-honesty-note p:last-child {
+    margin-bottom: 0;
 }
 
 /* --- Settings form: 3 quick mode cards + Customised badge --- */

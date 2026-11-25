@@ -1159,11 +1159,8 @@ export const init = async(configElementId) => {
             }
             const idleMs = Date.now() - state.lastActivityAt;
             if (idleMs >= inactivityMs) {
-                const idleSec = Math.round(idleMs / 1000);
                 state.lastActivityAt = Date.now();
-                if (config.logincidents) {
-                    syncWithServer('inactivity', idleSec);
-                }
+                // Inactivity shows a friendly blurred reminder only: never counts as violation and never writes to DB.
                 showMajorModal({
                     title: strMap.modal_title_inactivity,
                     badgeText: strMap.modal_badge_inactivity,

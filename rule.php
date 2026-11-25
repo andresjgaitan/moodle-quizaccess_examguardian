@@ -351,7 +351,7 @@ class quizaccess_examguardian extends access_rule_base {
                 ),
                 'console' => settings_manager::resolve_message(
                     $this->settings,
-                    'consolemessage',
+                    'preflightmessage',
                     'default_consolemessage',
                     $context,
                     null,
@@ -396,13 +396,13 @@ class quizaccess_examguardian extends access_rule_base {
             ])
         );
 
-        // Full-width master enable switch (checkbox on the left, no redundant left-column label).
+        // Full-width master enable switch (checkbox on the left with clickable label + native ? help).
         $mform->addElement('html', '<div class="quizaccess-examguardian-fullwidth-check">');
         $mform->addElement(
             'advcheckbox',
             'examguardian_enabled',
-            '',
-            get_string('enabled', 'quizaccess_examguardian')
+            get_string('enabled', 'quizaccess_examguardian'),
+            ''
         );
         $mform->addHelpButton('examguardian_enabled', 'enabled', 'quizaccess_examguardian');
         $mform->setDefault('examguardian_enabled', (int) $defaults->enabled);
@@ -448,13 +448,13 @@ class quizaccess_examguardian extends access_rule_base {
         ]);
         $mform->addElement('html', $modehtml);
 
-        // Always-visible independent "Save incident log" checkbox (left checkbox + native ? help).
+        // Always-visible independent "Save incident log" checkbox (left checkbox + clickable label + native ? help).
         $mform->addElement('html', '<div class="quizaccess-examguardian-fullwidth-check">');
         $mform->addElement(
             'advcheckbox',
             'examguardian_logincidents',
-            '',
-            get_string('logincidents', 'quizaccess_examguardian')
+            get_string('logincidents', 'quizaccess_examguardian'),
+            ''
         );
         $mform->addHelpButton('examguardian_logincidents', 'logincidents', 'quizaccess_examguardian');
         $mform->setDefault('examguardian_logincidents', (int) $defaults->logincidents);
@@ -483,40 +483,42 @@ class quizaccess_examguardian extends access_rule_base {
         self::add_bool_field($mform, 'detectoverlays', (int) $defaults->detectoverlays);
         self::add_accordion_close($mform, true);
 
-        // Accordion 2: Exam environment and focus (2-column grid on desktop).
+        // Accordion 2: Exam environment (windows and fullscreen).
+        // First 6 controls in 2-column desktop grid, followed by fullscreen full-width at the bottom.
         self::add_accordion_open($mform, 'eg-acc-env', get_string('group_environment_focus', 'quizaccess_examguardian'), true);
-        self::add_bool_field($mform, 'requirefullscreen', (int) $defaults->requirefullscreen);
         self::add_bool_field($mform, 'detectfocus', (int) $defaults->detectfocus);
         self::add_int_field($mform, 'focusgrace', (int) $defaults->focusgrace);
         self::add_bool_field($mform, 'detectinactivity', (int) $defaults->detectinactivity);
         self::add_int_field($mform, 'inactivityseconds', (int) $defaults->inactivityseconds);
         self::add_bool_field($mform, 'detectsession', (int) $defaults->detectsession);
         self::add_int_field($mform, 'heartbeatinterval', (int) $defaults->heartbeatinterval);
-        self::add_accordion_close($mform, true);
+        $mform->addElement('html', '</div><div class="quizaccess-examguardian-fullwidth-check mt-2 pt-2 border-top">');
+        self::add_bool_field($mform, 'requirefullscreen', (int) $defaults->requirefullscreen);
+        $mform->addElement('html', '</div>');
+        self::add_accordion_close($mform, false);
 
-        // Accordion 3: Warning limits and consequences (2-column grid on desktop).
+        // Accordion 3: Incident limits and consequences (2-column grid on desktop).
         self::add_accordion_open($mform, 'eg-acc-limits', get_string('group_limits_consequences', 'quizaccess_examguardian'), true);
         self::add_bool_field($mform, 'initialgrace', (int) $defaults->initialgrace);
         self::add_int_field($mform, 'maxwarnings', (int) $defaults->maxwarnings);
         self::add_bool_field($mform, 'autoclose', (int) $defaults->autoclose);
         self::add_accordion_close($mform, true);
 
-        // Accordion 4: Customisable messages (5 textareas pre-populated with editable default texts).
+        // Accordion 4: Customisable messages (4 textareas pre-populated with editable default texts).
         self::add_accordion_open($mform, 'eg-acc-messages', get_string('group_custom_messages', 'quizaccess_examguardian'), false);
         self::add_textarea_field($mform, 'preflightmessage', settings_manager::get_default_message_text('preflightmessage'));
         self::add_textarea_field($mform, 'modalmessage', settings_manager::get_default_message_text('modalmessage'));
         self::add_textarea_field($mform, 'inactivitymessage', settings_manager::get_default_message_text('inactivitymessage'));
         self::add_textarea_field($mform, 'closedmessage', settings_manager::get_default_message_text('closedmessage'));
-        self::add_textarea_field($mform, 'consolemessage', settings_manager::get_default_message_text('consolemessage'));
         self::add_accordion_close($mform, false);
 
         $mform->addElement('html', '</div>'); // Close accordion.
 
-        // Honest technical limitations note.
+        // Honest technical limitations note rendered as 3 clean paragraphs.
         $mform->addElement(
             'html',
             html_writer::div(
-                get_string('technical_honesty_note', 'quizaccess_examguardian'),
+                format_text(get_string('technical_honesty_note', 'quizaccess_examguardian'), FORMAT_MARKDOWN),
                 'alert alert-info small quizaccess-examguardian-honesty-note mb-2'
             )
         );
@@ -660,8 +662,8 @@ class quizaccess_examguardian extends access_rule_base {
         $mform->addElement(
             'advcheckbox',
             $elname,
-            '',
-            get_string($name, 'quizaccess_examguardian')
+            get_string($name, 'quizaccess_examguardian'),
+            ''
         );
         $mform->addHelpButton($elname, $name, 'quizaccess_examguardian');
         $mform->setDefault($elname, $default);
