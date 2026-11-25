@@ -39,33 +39,60 @@
 .quizaccess-examguardian-grid2 .fitem {
     margin-left: 0;
     margin-right: 0;
-    margin-bottom: 0.5rem;
-    align-items: center;
+    margin-bottom: 0.65rem;
+    align-items: flex-start;
 }
 
-.quizaccess-examguardian-grid2 .fitem.fitem_fadvcheckbox > .col-form-label,
-.quizaccess-examguardian-grid2 .fitem.fitem_fadvcheckbox > .col-md-3 {
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .col-form-label,
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .col-md-3,
+.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .col-form-label,
+.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .col-md-3 {
     display: none;
 }
 
-.quizaccess-examguardian-grid2 .fitem.fitem_fadvcheckbox > .felement,
-.quizaccess-examguardian-grid2 .fitem.fitem_fadvcheckbox > .col-md-9 {
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .felement,
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .col-md-9,
+.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .felement,
+.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .col-md-9 {
     flex: 0 0 100%;
     max-width: 100%;
     padding-left: 0;
+    padding-right: 0;
 }
 
-.quizaccess-examguardian-grid2 .fitem.fitem_ftext > .col-md-3 {
-    flex: 0 0 auto;
-    width: auto;
-    max-width: 68%;
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]),
+.quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) > .col-form-label,
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) > .col-md-3,
+.quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) > .col-form-label,
+.quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) > .col-md-3 {
+    flex: 0 0 100%;
+    max-width: 100%;
+    width: 100%;
     padding-left: 0;
+    padding-right: 0;
+    padding-bottom: 0.25rem;
+    text-align: left;
+    justify-content: flex-start !important;
 }
 
-.quizaccess-examguardian-grid2 .fitem.fitem_ftext > .col-md-9 {
-    flex: 1 1 auto;
-    width: auto;
-    max-width: none;
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) > .felement,
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) > .col-md-9,
+.quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) > .felement,
+.quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) > .col-md-9 {
+    flex: 0 0 100%;
+    max-width: 100%;
+    width: 100%;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) input[type="text"] {
+    max-width: 110px;
 }
 
 /* --- Settings form: 3 quick mode cards + Customised badge --- */
