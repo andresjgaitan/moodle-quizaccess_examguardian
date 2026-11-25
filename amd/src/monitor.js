@@ -149,9 +149,21 @@ const isSuspiciousExternalOverlay = (node) => {
 /**
  * Initialise ExamGuardian monitoring on an active quiz attempt page.
  *
- * @param {Object} config Server-provided supervision settings and initial state.
+ * @param {string} configElementId DOM ID of the hidden element holding JSON supervision settings.
  */
-export const init = async(config) => {
+export const init = async(configElementId) => {
+    const dataEl = document.getElementById(configElementId || 'quizaccess-examguardian-monitor-data');
+    if (!dataEl || !dataEl.dataset.config) {
+        return;
+    }
+    let config;
+    try {
+        config = JSON.parse(dataEl.dataset.config);
+    } catch (e) {
+        return;
+    }
+    dataEl.remove();
+
     const attemptId = Number(config.attemptid);
     const tabToken = getTabToken(attemptId);
     const pageContainer = document.getElementById('page') || document.getElementById('page-wrapper');

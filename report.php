@@ -102,10 +102,7 @@ if ($secondary = $PAGE->secondarynav) {
 
 $report = new report_page((int) $cm->id, (int) $quiz->id, $settings, $canmanage, $sort, $dir);
 
-$PAGE->requires->js_call_amd('quizaccess_examguardian/report', 'init', [[
-    'cmid' => (int) $cm->id,
-    'maxwarnings' => (int) $settings->maxwarnings,
-]]);
+$PAGE->requires->js_call_amd('quizaccess_examguardian/report', 'init', []);
 
 echo $OUTPUT->header();
 echo $OUTPUT->render_from_template('quizaccess_examguardian/report_dashboard', $report->export_for_template($OUTPUT));

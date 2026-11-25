@@ -54,18 +54,16 @@ const updateCheckRow = (item, passed, labels) => {
 
 /**
  * Initialise preflight checklist verification.
- *
- * @param {Object} config Preflight configuration.
- * @param {boolean} config.requirefullscreen Whether fullscreen is required before starting.
  */
-export const init = async(config) => {
-    const requireFullscreen = Boolean(config.requirefullscreen);
+export const init = async() => {
     const root = document.querySelector('[data-region="eg-preflight"]');
     const form = document.getElementById('mod_quiz_preflight_form');
 
     if (!root || !form) {
         return;
     }
+
+    const requireFullscreen = root.dataset.requirefullscreen === '1';
 
     const submitBtn = form.querySelector('input[name="submitbutton"], #id_submitbutton, button[type="submit"]');
     const ackCheckbox = form.querySelector('input[name="examguardian_ack"], #id_examguardian_ack');

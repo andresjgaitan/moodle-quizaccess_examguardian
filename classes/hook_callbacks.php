@@ -17,6 +17,8 @@
 namespace quizaccess_examguardian;
 
 use core\hook\navigation\secondary_extend;
+use core\hook\output\before_standard_top_of_body_html_generation;
+use html_writer;
 use moodle_url;
 use navigation_node;
 
@@ -28,6 +30,21 @@ use navigation_node;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class hook_callbacks {
+
+    /** @var array<string, mixed>|null Per-request monitor configuration payload passed safely via DOM data attribute. */
+    private static ?array $monitorconfig = null;
+
+    /**
+     * Store monitor configuration for the current attempt page request (consumed once in before_top_of_body_html).
+     *
+     * Avoids exceeding Moodle's 1024-byte argument limit in js_call_amd() and avoids exposing global JS state on window.
+     *
+     * @param array<string, mixed> $config
+     * @return void
+     */
+    public static function set_monitor_config(array $config): void {
+        self::$monitorconfig = $config;
+    }
 
     /**
      * Inject the ExamGuardian incident report tab into the quiz secondary navigation.
@@ -71,5 +88,39 @@ class hook_callbacks {
         );
 
         $secondary->add_node($node);
+    }
+
+    /**
+     * Render the hidden monitor configuration container and <noscript> warning at top of body on active attempt pages.
+     *
+     * @param before_standard_top_of_body_html_generation $hook
+     * @return void
+     */
+    public static function before_top_of_body_html(before_standard_top_of_body_html_generation $hook): void {
+        if (self::$monitorconfig === null) {
+            return;
+        }
+
+        $config = self::$monitorconfig;
+        self::$monitorconfig = null;
+
+        $json = json_encode($config, JSON_UNESCAPED_UNICODE);
+        if ($json === false) {
+            return;
+        }
+
+        $noscript = '<noscript>' . html_writer::div(
+            get_string('noscript_warning', 'quizaccess_examguardian'),
+            'alert alert-danger m-3',
+            ['role' => 'alert']
+        ) . '</noscript>';
+
+        $datael = html_writer::div('', '', [
+            'id' => 'quizaccess-examguardian-monitor-data',
+            'hidden' => 'hidden',
+            'data-config' => $json,
+        ]);
+
+        $hook->add_html($noscript . $datael);
     }
 }

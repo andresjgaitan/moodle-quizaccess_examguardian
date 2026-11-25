@@ -107,10 +107,20 @@ const detectMatchingMode = (presets, preferredMode) => {
 /**
  * Initialise ExamGuardian settings form interactivity.
  *
- * @param {Object} config Configuration containing mode presets.
+ * @param {string} containerId DOM ID of the mode wrapper element containing data-presets JSON.
  */
-export const init = (config) => {
-    const presets = config.presets || {};
+export const init = (containerId) => {
+    const modeWrapper = containerId
+        ? document.getElementById(containerId)
+        : document.querySelector('[data-region="eg-mode-wrapper"]');
+    let presets = {};
+    if (modeWrapper && modeWrapper.dataset.presets) {
+        try {
+            presets = JSON.parse(modeWrapper.dataset.presets);
+        } catch (e) {
+            presets = {};
+        }
+    }
     const enableCheckbox = getFieldElement('enabled');
     const bodyRegion = document.querySelector('[data-region="eg-settings-body"]');
     const modeInput = document.querySelector('input[name="examguardian_profilemode"]');

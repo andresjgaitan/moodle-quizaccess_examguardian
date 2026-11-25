@@ -29,4 +29,8 @@ $callbacks = [
         'hook' => \core\hook\navigation\secondary_extend::class,
         'callback' => \quizaccess_examguardian\hook_callbacks::class . '::extend_secondary_navigation',
     ],
+    [
+        'hook' => \core\hook\output\before_standard_top_of_body_html_generation::class,
+        'callback' => \quizaccess_examguardian\hook_callbacks::class . '::before_top_of_body_html',
+    ],
 ];

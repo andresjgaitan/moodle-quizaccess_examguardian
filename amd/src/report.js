@@ -46,17 +46,14 @@ const badgeClassesForLevel = (level) => {
 
 /**
  * Initialise teacher report dashboard controls.
- *
- * @param {Object} config Report configuration.
- * @param {number} config.cmid Quiz course module ID.
  */
-export const init = (config) => {
+export const init = () => {
     const root = document.querySelector('[data-region="eg-report-root"]');
     if (!root) {
         return;
     }
 
-    const cmid = Number(config.cmid || root.dataset.cmid || 0);
+    const cmid = Number(root.dataset.cmid || 0);
 
     // 1. Expand / collapse detail rows.
     root.addEventListener('click', (e) => {

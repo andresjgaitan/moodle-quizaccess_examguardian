@@ -10,7 +10,10 @@
 
     Quick profile mode selector cards for ExamGuardian inside mod_quiz_mod_form.
 }}
-<div class="mb-3 quizaccess-examguardian-mode-wrapper" data-region="eg-mode-wrapper">
+<div id="quizaccess-examguardian-mode-wrapper"
+     class="mb-3 quizaccess-examguardian-mode-wrapper"
+     data-region="eg-mode-wrapper"
+     data-presets="{{presetsjson}}">
     <p class="form-label fw-semibold mb-2">{{selectlabel}}</p>
     <div class="quizaccess-examguardian-mode-grid" role="radiogroup" aria-label="{{selectlabel}}">
         {{#modes}}

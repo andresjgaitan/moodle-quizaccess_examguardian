@@ -18,6 +18,7 @@ use mod_quiz\form\preflight_check_form;
 use mod_quiz\local\access_rule_base;
 use mod_quiz\quiz_attempt;
 use mod_quiz\quiz_settings;
+use quizaccess_examguardian\hook_callbacks;
 use quizaccess_examguardian\incident_manager;
 use quizaccess_examguardian\output\preflight_panel;
 use quizaccess_examguardian\settings_manager;
@@ -163,9 +164,7 @@ class quizaccess_examguardian extends access_rule_base {
             get_string('preflight_ack_checkbox', 'quizaccess_examguardian')
         );
 
-        $PAGE->requires->js_call_amd('quizaccess_examguardian/preflight', 'init', [[
-            'requirefullscreen' => !empty($this->settings->requirefullscreen),
-        ]]);
+        $PAGE->requires->js_call_amd('quizaccess_examguardian/preflight', 'init', []);
     }
 
     /**
@@ -322,7 +321,8 @@ class quizaccess_examguardian extends access_rule_base {
             ],
         ];
 
-        $page->requires->js_call_amd('quizaccess_examguardian/monitor', 'init', [$config]);
+        hook_callbacks::set_monitor_config($config);
+        $page->requires->js_call_amd('quizaccess_examguardian/monitor', 'init', ['quizaccess-examguardian-monitor-data']);
     }
 
     /**
@@ -393,6 +393,7 @@ class quizaccess_examguardian extends access_rule_base {
             ],
             'custombadge' => get_string('mode_custom', 'quizaccess_examguardian'),
             'selectlabel' => get_string('mode_selector_label', 'quizaccess_examguardian'),
+            'presetsjson' => json_encode(settings_manager::get_mode_presets(), JSON_UNESCAPED_UNICODE),
         ]);
         $mform->addElement('html', $modehtml);
 
@@ -468,10 +469,12 @@ class quizaccess_examguardian extends access_rule_base {
 
         $mform->addElement('html', '</div>'); // Close eg-settings-body.
 
-        // Initialise interactive mode presets & smart overwrite confirmation JS.
-        $PAGE->requires->js_call_amd('quizaccess_examguardian/settings_form', 'init', [[
-            'presets' => settings_manager::get_mode_presets(),
-        ]]);
+        // Initialise interactive mode presets & smart overwrite confirmation JS (payload passed via DOM data attribute).
+        $PAGE->requires->js_call_amd(
+            'quizaccess_examguardian/settings_form',
+            'init',
+            ['quizaccess-examguardian-mode-wrapper']
+        );
     }
 
     /**
