@@ -14,10 +14,11 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Preflight automated technical checklist and start button gating for ExamGuardian.
+ * Preflight automated technical checklist and start button gating.
  *
- * Keeps the "Start attempt" button disabled until all automated checks pass and
- * the student acknowledges reading the assessment conditions.
+ * Keeps the "Start attempt" button disabled until JS/connection check, active window check,
+ * and reading acknowledgement checkbox are all satisfied. Fullscreen is requested smoothly
+ * upon entering attempt.php so browser navigation never triggers duplicate prompts.
  *
  * @module     quizaccess_examguardian/preflight
  * @copyright  2026 Andrés Gaitán <andresjgaitan@gmail.com>
@@ -63,14 +64,10 @@ export const init = async() => {
         return;
     }
 
-    const requireFullscreen = root.dataset.requirefullscreen === '1';
-
     const submitBtn = form.querySelector('input[name="submitbutton"], #id_submitbutton, button[type="submit"]');
     const ackCheckbox = form.querySelector('input[name="examguardian_ack"], #id_examguardian_ack');
     const jsRow = root.querySelector('[data-check="js"]');
     const focusRow = root.querySelector('[data-check="focus"]');
-    const fsRow = root.querySelector('[data-check="fullscreen"]');
-    const fsBtn = root.querySelector('[data-action="eg-enter-fullscreen"]');
 
     let labels = {ok: 'OK', pending: '...'};
     try {
@@ -84,50 +81,32 @@ export const init = async() => {
     }
 
     /**
-     * Evaluate all checklist criteria and enable/disable the Start attempt button.
+     * Evaluate checklist criteria and enable/disable the Start attempt button.
      */
     const evaluateAll = () => {
         const jsOk = true;
         const focusOk = !document.hidden;
-        const fsOk = !requireFullscreen || Boolean(document.fullscreenElement);
         const ackOk = Boolean(ackCheckbox && ackCheckbox.checked);
 
         updateCheckRow(jsRow, jsOk, labels);
         updateCheckRow(focusRow, focusOk, labels);
-        if (requireFullscreen) {
-            updateCheckRow(fsRow, fsOk, labels);
-            if (fsBtn) {
-                fsBtn.classList.toggle('d-none', fsOk);
-            }
-        }
 
-        const allReady = jsOk && focusOk && fsOk && ackOk;
+        const allReady = jsOk && focusOk && ackOk;
         if (submitBtn) {
             submitBtn.disabled = !allReady;
             submitBtn.setAttribute('aria-disabled', allReady ? 'false' : 'true');
         }
     };
 
-    if (fsBtn) {
-        fsBtn.addEventListener('click', () => {
-            if (document.documentElement.requestFullscreen) {
-                document.documentElement.requestFullscreen().catch(() => {
-                    evaluateAll();
-                });
-            }
-        });
-    }
-
     if (ackCheckbox) {
         ackCheckbox.addEventListener('change', evaluateAll);
     }
 
-    document.addEventListener('fullscreenchange', evaluateAll);
     document.addEventListener('visibilitychange', evaluateAll);
     window.addEventListener('focus', evaluateAll);
     window.addEventListener('blur', evaluateAll);
 
-    // Mark legitimate navigation from preflight into attempt so page load offers guided fullscreen re-entry without penalty.
+    // Mark legitimate transition from preflight into attempt.php so initial fullscreen prompt is neutral.
     form.addEventListener('submit', () => {
         try {
             window.sessionStorage.setItem('examguardian_nav_ts', String(Date.now()));

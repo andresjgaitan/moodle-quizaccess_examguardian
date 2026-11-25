@@ -29,7 +29,6 @@ import Ajax from 'core/ajax';
 import * as Str from 'core/str';
 import Templates from 'core/templates';
 
-const NAV_GRACE_MS = 12000;
 const OVERLAY_COOLDOWN_MS = 8000;
 const CLIENT_DEBOUNCE_MS = 1800;
 
@@ -104,14 +103,15 @@ const isDragAndDropQuestionTarget = (target) => {
 };
 
 /**
- * Print a calm, styled deterrent message inside the browser developer console.
+ * Print a calm, styled deterrent message inside the browser developer console (neutral, brand-free).
  *
+ * @param {string} title Translated console heading.
  * @param {string} message Translated console message.
  */
-const printConsoleMessage = (message) => {
+const printConsoleMessage = (title, message) => {
     // eslint-disable-next-line no-console
     console.log(
-        '%cExamGuardian%c\n' + message,
+        `%c${title}%c\n${message}`,
         'color:#fff;background:#0f6cbf;font-size:16px;font-weight:bold;padding:4px 10px;border-radius:4px;',
         'color:#212529;font-size:13px;line-height:1.5;padding-top:4px;'
     );
@@ -168,6 +168,12 @@ export const init = async(configElementId) => {
     const tabToken = getTabToken(attemptId);
     const pageContainer = document.getElementById('page') || document.getElementById('page-wrapper');
 
+    // Immediately blur questions on page load if fullscreen is required and not yet active (no visual flash).
+    if (config.requirefullscreen && !document.fullscreenElement && pageContainer) {
+        pageContainer.setAttribute('inert', '');
+        pageContainer.classList.add('quizaccess-examguardian-content-blurred');
+    }
+
     // Volatile storage keys used only when logincidents is disabled.
     const volatileCountKey = `examguardian_vcount_${attemptId}`;
     const volatileGraceKey = `examguardian_vgrace_${attemptId}`;
@@ -210,7 +216,7 @@ export const init = async(configElementId) => {
         'modal_badge_reentry', 'modal_badge_network', 'modal_badge_counter',
         'modal_body_grace', 'modal_body_deterrent', 'modal_body_remaining', 'modal_body_no_autoclose',
         'modal_body_closed', 'modal_body_reentry', 'modal_body_network',
-        'btn_return_test', 'btn_continue_review', 'btn_reenter_fullscreen', 'btn_submit_and_return',
+        'btn_return_test', 'btn_continue_review', 'btn_enter_fullscreen_continue', 'btn_submit_and_return',
         'justification_link', 'justification_label', 'justification_placeholder',
         'justification_timer_note', 'justification_art9_note',
         'event_focus_loss', 'event_fullscreen_exit', 'event_copy_cut', 'event_print',
@@ -633,7 +639,7 @@ export const init = async(configElementId) => {
                 badgeText: strMap.modal_badge_closed,
                 badgeClass: 'text-bg-danger',
                 eventDescription: eventLabel,
-                bodyText: strMap.modal_body_closed,
+                bodyText: (config.messages && config.messages.closed) || strMap.modal_body_closed,
                 primaryLabel: strMap.btn_continue_review,
                 allowJustification: true,
                 logId,
@@ -759,9 +765,16 @@ export const init = async(configElementId) => {
         }
     }, true);
 
-    // 1. Styled console deterrent message.
+    // Track last pressed mouse button so right-click (button 2) never triggers false selection notices in Chrome.
+    let lastMouseButton = -1;
+    document.addEventListener('mousedown', (e) => {
+        lastMouseButton = e.button;
+    }, true);
+
+    // 1. Styled console deterrent message (neutral, brand-free heading).
+    const consoleTitle = (config.messages && config.messages.consoleTitle) || 'Exam Supervision Notice';
     if (config.detectdevtools && config.messages && config.messages.console) {
-        printConsoleMessage(config.messages.console);
+        printConsoleMessage(consoleTitle, config.messages.console);
     }
 
     // 2. Right click (minor).
@@ -775,11 +788,13 @@ export const init = async(configElementId) => {
     // 3. Text selection and drag outside answer boxes and Moodle drag-and-drop questions (minor).
     if (config.detectselection) {
         document.addEventListener('selectstart', (e) => {
-            if (isEditableAnswerTarget(e.target) || isDragAndDropQuestionTarget(e.target)) {
+            if (lastMouseButton === 2 || isEditableAnswerTarget(e.target) || isDragAndDropQuestionTarget(e.target)) {
                 return;
             }
             e.preventDefault();
-            triggerMinorEvent('selection');
+            if (lastMouseButton === 0) {
+                triggerMinorEvent('selection');
+            }
         });
         document.addEventListener('dragstart', (e) => {
             if (isEditableAnswerTarget(e.target) || isDragAndDropQuestionTarget(e.target)) {
@@ -840,7 +855,7 @@ export const init = async(configElementId) => {
             if (isDevToolsShortcut) {
                 e.preventDefault();
                 if (config.messages && config.messages.console) {
-                    printConsoleMessage(config.messages.console);
+                    printConsoleMessage(consoleTitle, config.messages.console);
                 }
                 triggerMajorEvent('devtools', 0);
                 return;
@@ -927,24 +942,15 @@ export const init = async(configElementId) => {
             }
         });
 
-        // On page load (fresh start from preflight or multipage navigation), guide student back to fullscreen neutrally.
-        let recentNav = false;
-        try {
-            const navTs = parseInt(window.sessionStorage.getItem('examguardian_nav_ts'), 10) || 0;
-            recentNav = (Date.now() - navTs) < NAV_GRACE_MS;
-        } catch (e) {
-            recentNav = true;
-        }
-
+        // On attempt page load (fresh start or multipage navigation), guide student into fullscreen neutrally.
         if (!document.fullscreenElement) {
-            // Always offer neutral guided re-entry on page load (browser clears fullscreen on document navigation).
             showMajorModal({
                 title: strMap.modal_title_fullscreen_reentry,
                 badgeText: strMap.modal_badge_reentry,
                 badgeClass: 'text-bg-primary',
-                eventDescription: recentNav ? strMap.modal_title_fullscreen_reentry : strMap.event_fullscreen_exit,
+                eventDescription: strMap.modal_title_fullscreen_reentry,
                 bodyText: strMap.modal_body_reentry,
-                primaryLabel: strMap.btn_reenter_fullscreen,
+                primaryLabel: strMap.btn_enter_fullscreen_continue,
                 allowJustification: false,
                 showRulesLine: false,
                 onPrimary: returnToTestAction,
@@ -1027,7 +1033,7 @@ export const init = async(configElementId) => {
                     badgeText: strMap.modal_badge_closed,
                     badgeClass: 'text-bg-danger',
                     eventDescription: strMap.modal_title_closed,
-                    bodyText: strMap.modal_body_closed,
+                    bodyText: (config.messages && config.messages.closed) || strMap.modal_body_closed,
                     primaryLabel: strMap.btn_continue_review,
                     allowJustification: false,
                     showRulesLine: false,

@@ -50,7 +50,22 @@ final class backup_restore_test extends advanced_testcase {
             'examguardian_maxwarnings' => 4,
             'examguardian_autoclose' => 1,
             'examguardian_preflightmessage' => 'Custom preflight notice',
+            'examguardian_closedmessage' => 'Custom auto-closed notice',
+            // Leaving modalmessage equal to the built-in default must store NULL in DB to preserve dynamic en/es.
+            'examguardian_modalmessage' => settings_manager::get_default_message_text('modalmessage'),
         ]);
+
+        // Verify unchanged default text was saved as NULL while preflight/closed custom texts were stored.
+        $saved = settings_manager::get_quiz_settings((int) $quiz->id);
+        $this->assertNull($saved->modalmessage);
+        $this->assertEquals('Custom auto-closed notice', $saved->closedmessage);
+
+        // Verify form pre-population still returns the editable default text for modalmessage.
+        $formdata = settings_manager::get_prefixed_settings_for_quiz((int) $quiz->id);
+        $this->assertEquals(
+            settings_manager::get_default_message_text('modalmessage'),
+            $formdata['examguardian_modalmessage']
+        );
 
         $newcm = \core_courseformat\formatactions::cm($course)->duplicate($quiz->cmid);
         $this->assertNotNull($newcm);
@@ -64,5 +79,7 @@ final class backup_restore_test extends advanced_testcase {
         $this->assertEquals(4, (int) $restored->maxwarnings);
         $this->assertEquals(1, (int) $restored->autoclose);
         $this->assertEquals('Custom preflight notice', $restored->preflightmessage);
+        $this->assertEquals('Custom auto-closed notice', $restored->closedmessage);
+        $this->assertNull($restored->modalmessage);
     }
 }

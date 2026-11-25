@@ -34,6 +34,9 @@ class hook_callbacks {
     /** @var array<string, mixed>|null Per-request monitor configuration payload passed safely via DOM data attribute. */
     private static ?array $monitorconfig = null;
 
+    /** @var bool Whether to display a discreet non-blocking teacher preview banner on the current request. */
+    private static bool $showpreviewnotice = false;
+
     /**
      * Store monitor configuration for the current attempt page request (consumed once in before_top_of_body_html).
      *
@@ -44,6 +47,16 @@ class hook_callbacks {
      */
     public static function set_monitor_config(array $config): void {
         self::$monitorconfig = $config;
+    }
+
+    /**
+     * Flag that a discreet teacher preview notice should be displayed at top of body on the current request.
+     *
+     * @param bool $show
+     * @return void
+     */
+    public static function set_preview_notice(bool $show): void {
+        self::$showpreviewnotice = $show;
     }
 
     /**
@@ -91,12 +104,23 @@ class hook_callbacks {
     }
 
     /**
-     * Render the hidden monitor configuration container and <noscript> warning at top of body on active attempt pages.
+     * Render the hidden monitor configuration container, <noscript> warning, or teacher preview banner at top of body.
      *
      * @param before_standard_top_of_body_html_generation $hook
      * @return void
      */
     public static function before_top_of_body_html(before_standard_top_of_body_html_generation $hook): void {
+        if (self::$showpreviewnotice) {
+            self::$showpreviewnotice = false;
+            $banner = html_writer::div(
+                get_string('preview_mode_notice', 'quizaccess_examguardian'),
+                'alert alert-info quizaccess-examguardian-preview-banner mb-0 rounded-0 text-center small',
+                ['role' => 'status']
+            );
+            $hook->add_html($banner);
+            return;
+        }
+
         if (self::$monitorconfig === null) {
             return;
         }

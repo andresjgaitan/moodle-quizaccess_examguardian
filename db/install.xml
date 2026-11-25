@@ -32,6 +32,7 @@
         <FIELD NAME="preflightmessage" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="modalmessage" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="inactivitymessage" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="closedmessage" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="consolemessage" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="usermodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>

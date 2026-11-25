@@ -75,6 +75,7 @@ class settings_manager {
         'preflightmessage',
         'modalmessage',
         'inactivitymessage',
+        'closedmessage',
         'consolemessage',
     ];
 
@@ -103,6 +104,7 @@ class settings_manager {
         'preflightmessage',
         'modalmessage',
         'inactivitymessage',
+        'closedmessage',
         'consolemessage',
     ];
 
@@ -244,7 +246,23 @@ class settings_manager {
     }
 
     /**
+     * Return the default editable text for a customisable message field (site admin override or active language string).
+     *
+     * @param string $field One of MESSAGE_FIELDS.
+     * @return string
+     */
+    public static function get_default_message_text(string $field): string {
+        $globalval = get_config('quizaccess_examguardian', 'default_' . $field);
+        if (is_string($globalval) && trim($globalval) !== '') {
+            return trim($globalval);
+        }
+        return get_string('default_' . $field, 'quizaccess_examguardian');
+    }
+
+    /**
      * Convert DB record to prefixed form array for quiz access_manager::get_extra_settings().
+     *
+     * Empty/null message fields are pre-populated with the editable default text in the teacher's current language.
      *
      * @param int $quizid
      * @return array<string, mixed>
@@ -258,7 +276,11 @@ class settings_manager {
         $result = [];
         foreach (self::SETTING_FIELDS as $field) {
             if (property_exists($record, $field)) {
-                $result['examguardian_' . $field] = $record->$field;
+                $val = $record->$field;
+                if (in_array($field, self::MESSAGE_FIELDS, true) && ($val === null || trim((string) $val) === '')) {
+                    $val = self::get_default_message_text($field);
+                }
+                $result['examguardian_' . $field] = $val;
             }
         }
         return $result;
@@ -295,7 +317,19 @@ class settings_manager {
             }
             $formkey = 'examguardian_' . $field;
             if (property_exists($quiz, $formkey)) {
-                $record->$field = $quiz->$formkey;
+                $val = $quiz->$formkey;
+                // Keep NULL in DB when text is empty or unchanged from default, preserving dynamic en/es translation.
+                if (in_array($field, self::MESSAGE_FIELDS, true)) {
+                    $normalised = self::normalise_text_for_compare((string) $val);
+                    $defaulttext = self::normalise_text_for_compare(self::get_default_message_text($field));
+                    $langdefault = self::normalise_text_for_compare(
+                        get_string('default_' . $field, 'quizaccess_examguardian')
+                    );
+                    if ($normalised === '' || $normalised === $defaulttext || $normalised === $langdefault) {
+                        $val = null;
+                    }
+                }
+                $record->$field = $val;
             } else if ($existing && property_exists($existing, $field)) {
                 $record->$field = $existing->$field;
             } else {
@@ -313,6 +347,16 @@ class settings_manager {
         } else {
             $DB->insert_record(self::TABLE_SETTINGS, $record);
         }
+    }
+
+    /**
+     * Normalise line endings and whitespace when comparing submitted messages against default strings.
+     *
+     * @param string $text
+     * @return string
+     */
+    private static function normalise_text_for_compare(string $text): string {
+        return trim(str_replace(["\r\n", "\r"], "\n", $text));
     }
 
     /**

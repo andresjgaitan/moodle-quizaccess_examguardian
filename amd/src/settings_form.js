@@ -231,13 +231,20 @@ export const init = (containerId) => {
         }
     };
 
-    // Initialise Bootstrap 5 popovers on the mode ? help buttons if available.
-    if (window.bootstrap && window.bootstrap.Popover) {
-        document.querySelectorAll('[data-action="eg-mode-help"]').forEach((btn) => {
-            // eslint-disable-next-line no-new
-            new window.bootstrap.Popover(btn);
+    // Initialise Bootstrap 5 popovers on the native Moodle ? help icons without native browser title tooltips.
+    document.querySelectorAll('[data-action="eg-mode-help"]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
         });
-    }
+        if (window.bootstrap && window.bootstrap.Popover) {
+            // eslint-disable-next-line no-new
+            new window.bootstrap.Popover(btn, {
+                trigger: 'click hover focus',
+                html: false,
+            });
+        }
+    });
 
     // Bind mode card interactions.
     modeCards.forEach((card) => {

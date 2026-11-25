@@ -6,6 +6,68 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+/* --- Settings form: full-width checkboxes & 2-column desktop accordion layout --- */
+.quizaccess-examguardian-fullwidth-check .fitem {
+    margin-left: 0;
+    margin-right: 0;
+}
+
+.quizaccess-examguardian-fullwidth-check .fitem > .col-form-label,
+.quizaccess-examguardian-fullwidth-check .fitem > .col-md-3 {
+    display: none;
+}
+
+.quizaccess-examguardian-fullwidth-check .fitem > .felement,
+.quizaccess-examguardian-fullwidth-check .fitem > .col-md-9 {
+    flex: 0 0 100%;
+    max-width: 100%;
+    padding-left: 0;
+}
+
+.quizaccess-examguardian-grid2 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.35rem 1.5rem;
+}
+
+@media (min-width: 768px) {
+    .quizaccess-examguardian-grid2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.quizaccess-examguardian-grid2 .fitem {
+    margin-left: 0;
+    margin-right: 0;
+    margin-bottom: 0.5rem;
+    align-items: center;
+}
+
+.quizaccess-examguardian-grid2 .fitem.fitem_fadvcheckbox > .col-form-label,
+.quizaccess-examguardian-grid2 .fitem.fitem_fadvcheckbox > .col-md-3 {
+    display: none;
+}
+
+.quizaccess-examguardian-grid2 .fitem.fitem_fadvcheckbox > .felement,
+.quizaccess-examguardian-grid2 .fitem.fitem_fadvcheckbox > .col-md-9 {
+    flex: 0 0 100%;
+    max-width: 100%;
+    padding-left: 0;
+}
+
+.quizaccess-examguardian-grid2 .fitem.fitem_ftext > .col-md-3 {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 68%;
+    padding-left: 0;
+}
+
+.quizaccess-examguardian-grid2 .fitem.fitem_ftext > .col-md-9 {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+}
+
 /* --- Settings form: 3 quick mode cards + Customised badge --- */
 .quizaccess-examguardian-mode-grid {
     display: grid;
@@ -63,22 +125,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.35rem;
-    height: 1.35rem;
-    border-radius: 50%;
-    border: 1px solid var(--bs-secondary-color, #6c757d);
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: var(--bs-secondary-color, #6c757d);
-    background: transparent;
-    cursor: pointer;
+    line-height: 1;
+    text-decoration: none;
     flex-shrink: 0;
 }
 
-.quizaccess-examguardian-mode-help:hover,
-.quizaccess-examguardian-mode-help:focus-visible {
-    color: var(--bs-primary, #0f6cbf);
-    border-color: var(--bs-primary, #0f6cbf);
+.quizaccess-examguardian-mode-help .icon {
+    margin: 0;
 }
 
 .quizaccess-examguardian-accordion .accordion-button {
@@ -113,6 +166,34 @@
     font-size: 1rem;
     min-width: 1.25rem;
     text-align: center;
+}
+
+/* --- Text selection deterrent on question stems (preserving answer inputs and drag-and-drop questions) --- */
+body.quizaccess-examguardian-noselect .que:not(.ddwtos):not(.ddimageortext):not(.ddmarker):not(.ordering) .qtext,
+body.quizaccess-examguardian-noselect .que:not(.ddwtos):not(.ddimageortext):not(.ddmarker):not(.ordering) .prompt,
+body.quizaccess-examguardian-noselect .que:not(.ddwtos):not(.ddimageortext):not(.ddmarker):not(.ordering) .ablock label {
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+body.quizaccess-examguardian-noselect input,
+body.quizaccess-examguardian-noselect textarea,
+body.quizaccess-examguardian-noselect select,
+body.quizaccess-examguardian-noselect [contenteditable="true"],
+body.quizaccess-examguardian-noselect .tox-tinymce,
+body.quizaccess-examguardian-noselect .editor_atto_content,
+body.quizaccess-examguardian-noselect .que.ddwtos,
+body.quizaccess-examguardian-noselect .que.ddimageortext,
+body.quizaccess-examguardian-noselect .que.ddmarker,
+body.quizaccess-examguardian-noselect .que.ordering,
+body.quizaccess-examguardian-noselect .draghome,
+body.quizaccess-examguardian-noselect .drag,
+body.quizaccess-examguardian-noselect .drop,
+body.quizaccess-examguardian-noselect .place,
+body.quizaccess-examguardian-noselect .sortableitem,
+body.quizaccess-examguardian-noselect .sortablelist {
+    user-select: auto;
+    -webkit-user-select: auto;
 }
 
 /* --- Active attempt overlays (minor = dark only; major/inactivity/reentry = dark + blur) --- */
@@ -204,7 +285,7 @@
     text-decoration: underline;
 }
 
-/* --- Anti-print protection during supervised attempts --- */
+/* --- Anti-print protection during supervised attempts (student-facing, neutral text) --- */
 @media print {
     body.quizaccess-examguardian-noprint #page,
     body.quizaccess-examguardian-noprint #page-wrapper {
@@ -213,7 +294,7 @@
     }
 
     body.quizaccess-examguardian-noprint::before {
-        content: "ExamGuardian: Printing is disabled during this supervised assessment.";
+        content: "Printing is disabled during this supervised assessment.";
         display: block;
         padding: 2rem;
         font-size: 1.25rem;
