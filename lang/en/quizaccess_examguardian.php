@@ -166,14 +166,15 @@ $string['view_historical_report_link'] = 'View historical ExamGuardian incident 
 
 // Dynamic rule summary bullets (student-facing, brand-free).
 $string['rule_summary_fullscreen'] = 'Upon entering the exam, you will be asked to activate fullscreen mode with one click and keep it active (guided re-entry across pages without penalty).';
-$string['rule_summary_focus'] = 'Stay on the exam tab and window (courtesy time: {$a} s for brief notifications).';
-$string['rule_summary_content'] = 'Do not copy, cut, right-click, or drag question text (answer boxes and drag-and-drop questions work normally).';
+$string['rule_summary_focus'] = 'Stay on the exam tab and window. Opening another application or switching windows during the exam will count as a major incident.';
+$string['rule_summary_content'] = 'Do not copy, cut, open the context menu, or drag question statements.';
 $string['rule_summary_paste'] = 'Do not paste external text into open answer fields.';
-$string['rule_summary_print_capture'] = 'Printing, saving the page, and screen capture keys are restricted.';
-$string['rule_summary_devtools'] = 'Browser code inspection tools and shortcuts are restricted.';
-$string['rule_summary_overlays'] = 'Floating panels injected by third-party extensions are restricted.';
-$string['rule_summary_inactivity'] = 'A friendly reminder appears after {$a} s of inactivity (does not count as an incident and is not saved).';
-$string['rule_summary_session'] = 'Only one active browser tab or session per attempt is allowed.';
+$string['rule_summary_print'] = 'Do not print or save the page.';
+$string['rule_summary_printscreen'] = 'Do not take screenshots.';
+$string['rule_summary_devtools'] = 'Do not use browser code inspection tools.';
+$string['rule_summary_overlays'] = 'Do not use external extensions such as AI assistants.';
+$string['rule_summary_inactivity'] = 'Inactivity detectors are active; stay active during the exam.';
+$string['rule_summary_session'] = 'Do not open the exam in multiple windows.';
 
 // Default bilingual messages (student-facing, strictly brand-free).
 $string['default_preflightmessage'] = "Important: this assessment includes techniques to detect potential cheating and ensure fair conditions for all students.\n\nBy taking this assessment, you commit to acting with honesty and professional integrity, completing the work on your own without resorting to unauthorised assistance.\n\nReview the active rules before starting:";
@@ -186,10 +187,10 @@ $string['console_warning_title'] = 'Exam Supervision Notice';
 // Preflight screen (student-facing, brand-free except teacher-only preview badge).
 $string['preflight_title'] = 'Exam supervision conditions';
 $string['preflight_limit_none'] = 'Incidents do not accumulate penalties or close the attempt automatically in this quiz.';
-$string['preflight_limit_warning_only'] = 'Configured reference limit: {$a} active incidents (your attempt will not be automatically closed, but teachers can review incidents).';
-$string['preflight_limit_autoclose'] = 'Configured limit: {$a} active incidents. If this limit is reached, your attempt will be automatically submitted preserving all your saved answers.';
+$string['preflight_limit_warning_only'] = 'If you commit {$a} of the incidents listed above, you may continue the exam, but it will be flagged for teacher review.';
+$string['preflight_limit_autoclose'] = 'If you commit {$a} of the incidents listed above, your exam attempt will be automatically submitted, keeping all your saved answers.';
 $string['preflight_initial_grace_note'] = 'First incident without penalty is enabled: your first detected incident warns you without counting toward the limit.';
-$string['preflight_privacy_logging_on'] = 'Data notice: If a supervised incident occurs, only the date and time, event type, time away (if applicable), and any optional brief note you submit are stored for teacher review. No device fingerprints, clipboard contents, or extension names are recorded. Records are automatically deleted if the attempt or quiz is removed.';
+$string['preflight_privacy_logging_on'] = 'Privacy notice: Detected incidents will be saved with the date and time, the event type, and the time away (if applicable). No device fingerprints or device data are stored.';
 $string['preflight_privacy_logging_off'] = 'Data notice: Incident logging is disabled for this quiz. No personal incident records are stored in Moodle\'s database.';
 $string['preflight_check_js'] = 'JavaScript and connection ready';
 $string['preflight_check_focus'] = 'Exam window active in foreground';

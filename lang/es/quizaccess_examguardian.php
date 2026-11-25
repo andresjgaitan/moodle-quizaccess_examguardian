@@ -166,14 +166,15 @@ $string['view_historical_report_link'] = 'Ver datos históricos de incidencias d
 
 // Resumen dinámico de normas (vista alumno, sin marca).
 $string['rule_summary_fullscreen'] = 'Al entrar al examen se te pedirá activar pantalla completa en un clic y mantenerla activa (con reentrada guiada entre páginas sin penalización).';
-$string['rule_summary_focus'] = 'Permanecer en la pestaña y ventana del examen (tiempo de cortesía de {$a} s para notificaciones breves).';
-$string['rule_summary_content'] = 'No copiar, cortar, abrir menú contextual ni arrastrar enunciados (las cajas de respuesta y preguntas de arrastrar y soltar funcionan con normalidad).';
+$string['rule_summary_focus'] = 'Permanecer en la pestaña y ventana del examen. Abrir otra aplicación o cambiar de ventana durante el examen contará como una incidencia grave.';
+$string['rule_summary_content'] = 'No copiar, cortar, abrir el menú contextual ni arrastrar enunciados.';
 $string['rule_summary_paste'] = 'No pegar texto externo en campos de respuesta abierta.';
-$string['rule_summary_print_capture'] = 'Impresión, guardado de la página y tecla de captura de pantalla restringidos.';
-$string['rule_summary_devtools'] = 'Herramientas de inspección del código y sus atajos restringidos.';
-$string['rule_summary_overlays'] = 'Paneles flotantes inyectados por extensiones externas restringidos.';
-$string['rule_summary_inactivity'] = 'Mensaje amistoso si se superan {$a} s de inactividad (no suma incidencia ni se guarda).';
-$string['rule_summary_session'] = 'Solo se permite una pestaña o sesión activa simultánea por intento.';
+$string['rule_summary_print'] = 'No imprimir ni guardar la página.';
+$string['rule_summary_printscreen'] = 'No realizar capturas de pantalla.';
+$string['rule_summary_devtools'] = 'No utilizar herramientas de inspección del código.';
+$string['rule_summary_overlays'] = 'No utilizar extensiones externas como asistentes de IA.';
+$string['rule_summary_inactivity'] = 'Existen detectores de inactividad; permanece activo en el examen.';
+$string['rule_summary_session'] = 'No abras el examen en diferentes ventanas.';
 
 // Mensajes predeterminados bilingües (vista alumno, 100 % sin marca).
 $string['default_preflightmessage'] = "Importante: esta evaluación incluye técnicas para detectar posibles trampas y garantizar condiciones justas para todo el alumnado.\n\nAl realizar esta evaluación, te comprometes a actuar con honestidad e integridad profesional, completando el trabajo por ti mismo sin recurrir a ayudas no autorizadas.\n\nRevisa las normas activas antes de comenzar:";
@@ -186,10 +187,10 @@ $string['console_warning_title'] = 'Aviso de supervisión del examen';
 // Pantalla previa (vista alumno, 100 % sin marca salvo aviso de vista previa docente).
 $string['preflight_title'] = 'Condiciones de supervisión del examen';
 $string['preflight_limit_none'] = 'En este cuestionario las incidencias no acumulan penalizaciones ni cierran el intento automáticamente.';
-$string['preflight_limit_warning_only'] = 'Límite orientativo configurado: {$a} incidencias activas (tu intento no se cerrará automáticamente, pero el profesorado podrá revisar las incidencias).';
-$string['preflight_limit_autoclose'] = 'Límite configurado: {$a} incidencias activas. Si se alcanza este límite, el intento se entregará automáticamente conservando todas tus respuestas guardadas.';
+$string['preflight_limit_warning_only'] = 'Si cometes {$a} incidencias de las listadas previamente, podrás continuar el examen, pero quedará registrado para revisión docente.';
+$string['preflight_limit_autoclose'] = 'Si cometes {$a} incidencias de las listadas previamente, el intento de examen se entregará automáticamente, conservando todas tus respuestas guardadas.';
 $string['preflight_initial_grace_note'] = 'Primera incidencia sin penalización activa: el primer mensaje funciona como aviso de gracia sin contar para el límite.';
-$string['preflight_privacy_logging_on'] = 'Aviso de privacidad: Si se produce una incidencia supervisada, se guardarán únicamente la fecha y hora, el tipo de evento, el tiempo fuera (si aplica) y la breve nota opcional que envíes para revisión docente. No se guardan huellas del dispositivo, portapapeles ni nombres de extensiones. Los registros se borran automáticamente al eliminar el intento o el cuestionario.';
+$string['preflight_privacy_logging_on'] = 'Aviso de privacidad: Se guardarán las incidencias detectadas con la fecha y hora, el tipo de evento y el tiempo fuera (si aplica). No se guardan huellas ni datos del dispositivo.';
 $string['preflight_privacy_logging_off'] = 'Aviso de privacidad: El registro de incidencias está desactivado en este cuestionario. No se guarda ningún dato personal de incidencias en la base de datos de Moodle.';
 $string['preflight_check_js'] = 'JavaScript y conexión preparados';
 $string['preflight_check_focus'] = 'Ventana del examen activa en primer plano';

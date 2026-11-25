@@ -533,7 +533,7 @@ class settings_manager {
             $items[] = get_string('rule_summary_fullscreen', 'quizaccess_examguardian');
         }
         if (!empty($settings->detectfocus)) {
-            $items[] = get_string('rule_summary_focus', 'quizaccess_examguardian', (int) $settings->focusgrace);
+            $items[] = get_string('rule_summary_focus', 'quizaccess_examguardian');
         }
         if (!empty($settings->detectcopycut) || !empty($settings->detectrightclick) || !empty($settings->detectselection)) {
             $items[] = get_string('rule_summary_content', 'quizaccess_examguardian');
@@ -541,8 +541,11 @@ class settings_manager {
         if (!empty($settings->detectpaste)) {
             $items[] = get_string('rule_summary_paste', 'quizaccess_examguardian');
         }
-        if (!empty($settings->detectprint) || !empty($settings->detectprintscreen)) {
-            $items[] = get_string('rule_summary_print_capture', 'quizaccess_examguardian');
+        if (!empty($settings->detectprint)) {
+            $items[] = get_string('rule_summary_print', 'quizaccess_examguardian');
+        }
+        if (!empty($settings->detectprintscreen)) {
+            $items[] = get_string('rule_summary_printscreen', 'quizaccess_examguardian');
         }
         if (!empty($settings->detectdevtools)) {
             $items[] = get_string('rule_summary_devtools', 'quizaccess_examguardian');
@@ -551,7 +554,7 @@ class settings_manager {
             $items[] = get_string('rule_summary_overlays', 'quizaccess_examguardian');
         }
         if (!empty($settings->detectinactivity)) {
-            $items[] = get_string('rule_summary_inactivity', 'quizaccess_examguardian', (int) $settings->inactivityseconds);
+            $items[] = get_string('rule_summary_inactivity', 'quizaccess_examguardian');
         }
         if (!empty($settings->detectsession)) {
             $items[] = get_string('rule_summary_session', 'quizaccess_examguardian');
