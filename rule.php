@@ -326,6 +326,7 @@ class quizaccess_examguardian extends access_rule_base {
             'initialgrace' => !empty($this->settings->initialgrace),
             'maxwarnings' => (int) $this->settings->maxwarnings,
             'autoclose' => !empty($this->settings->autoclose),
+            'notifyteacher' => !empty($this->settings->notifyteacher),
             'activecount' => $activecount,
             'graceused' => $graceused,
             'reviewurl' => $attemptobj->review_url()->out(false),
@@ -501,6 +502,7 @@ class quizaccess_examguardian extends access_rule_base {
         self::add_accordion_open($mform, 'eg-acc-limits', get_string('group_limits_consequences', 'quizaccess_examguardian'), true);
         self::add_bool_field($mform, 'initialgrace', (int) $defaults->initialgrace);
         self::add_int_field($mform, 'maxwarnings', (int) $defaults->maxwarnings);
+        self::add_bool_field($mform, 'notifyteacher', (int) $defaults->notifyteacher);
         self::add_bool_field($mform, 'autoclose', (int) $defaults->autoclose);
         self::add_accordion_close($mform, true);
 

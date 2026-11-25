@@ -169,9 +169,13 @@ final class incident_manager_test extends advanced_testcase {
             'examguardian_logincidents' => 1,
             'examguardian_requirefullscreen' => 0,
             'examguardian_focusgrace' => 10,
+            'examguardian_detectoverlays' => 0,
+            'examguardian_detectinactivity' => 0,
+            'examguardian_detectsession' => 0,
             'examguardian_initialgrace' => 0,
             'examguardian_maxwarnings' => 0,
             'examguardian_autoclose' => 0,
+            'examguardian_notifyteacher' => 0,
         ]);
         $settings = settings_manager::get_effective_settings((int) $fx['quiz']->id);
 
@@ -289,5 +293,63 @@ final class incident_manager_test extends advanced_testcase {
         $this->assertStringNotContainsString('quizaccess-examguardian-noselect', $teacherpage->bodyclasses);
 
         unset($_GET['attempt']);
+    }
+
+    /**
+     * Test teacher Moodle Message API notification: sent strictly once upon reaching limit (anti-spam),
+     * GDPR-minimised (no student justifications), and respects notifyteacher = 0.
+     */
+    public function test_teacher_notification_sent_once_and_minimised(): void {
+        $this->resetAfterTest();
+
+        // Case 1: notifyteacher = 1, maxwarnings = 2, autoclose = 0.
+        $fx = $this->create_attempt_fixture([
+            'examguardian_profilemode' => settings_manager::MODE_BALANCED,
+            'examguardian_initialgrace' => 0,
+            'examguardian_maxwarnings' => 2,
+            'examguardian_autoclose' => 0,
+            'examguardian_notifyteacher' => 1,
+        ]);
+        $settings = settings_manager::get_effective_settings((int) $fx['quiz']->id);
+
+        $sink = $this->redirectMessages();
+
+        // 1st incident -> below limit -> 0 notifications. Attach a sensitive-like justification to verify it is NEVER emailed.
+        $r1 = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-n1', 'focus_loss', 10, 1700000100);
+        incident_manager::submit_justification($r1['logid'], (int) $fx['student']->id, 'PRIVATE_STUDENT_NOTE_SHOULD_NOT_LEAK');
+        $this->assertCount(0, $sink->get_messages());
+
+        // 2nd incident -> reaches maxwarnings = 2 -> strictly 1 notification sent to teacher.
+        incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-n1', 'copy_cut', 0, 1700000120);
+        $messages = $sink->get_messages();
+        $this->assertCount(1, $messages);
+        $msg = reset($messages);
+        $this->assertEquals((int) $fx['teacher']->id, (int) $msg->useridto);
+        $this->assertEquals('quizaccess_examguardian', $msg->component);
+        $this->assertEquals('limit_reached', $msg->eventtype);
+        $this->assertStringContainsString('report.php', (string) $msg->contexturl);
+        $this->assertStringContainsString(fullname($fx['student']), (string) $msg->fullmessage);
+        $this->assertStringNotContainsString('PRIVATE_STUDENT_NOTE_SHOULD_NOT_LEAK', (string) $msg->fullmessage);
+
+        // 3rd incident on same attempt -> anti-spam: MUST NOT send a second notification.
+        incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-n1', 'print', 0, 1700000140);
+        $this->assertCount(1, $sink->get_messages());
+
+        $sink->clear();
+
+        // Case 2: notifyteacher = 0 -> 0 notifications even when limit is reached.
+        $fx2 = $this->create_attempt_fixture([
+            'examguardian_profilemode' => settings_manager::MODE_BALANCED,
+            'examguardian_initialgrace' => 0,
+            'examguardian_maxwarnings' => 1,
+            'examguardian_autoclose' => 0,
+            'examguardian_notifyteacher' => 0,
+        ]);
+        $settings2 = settings_manager::get_effective_settings((int) $fx2['quiz']->id);
+
+        incident_manager::sync_attempt($fx2['attemptobj'], $settings2, 'tab-n2', 'devtools', 0, 1700000200);
+        $this->assertCount(0, $sink->get_messages());
+
+        $sink->close();
     }
 }

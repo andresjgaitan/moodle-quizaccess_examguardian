@@ -370,6 +370,7 @@ export const init = async(configElementId) => {
         consecutiveHeartbeatFails: 0,
         networkAlertShown: false,
         currentLogId: 0,
+        volatileNotified: false,
     };
 
     if (!config.logincidents) {
@@ -805,6 +806,24 @@ export const init = async(configElementId) => {
                     } catch (e) {
                         // Fall through to show warning modal.
                     }
+                } else if (
+                    config.notifyteacher &&
+                    config.maxwarnings > 0 &&
+                    state.activeCount >= config.maxwarnings &&
+                    !state.volatileNotified
+                ) {
+                    state.volatileNotified = true;
+                    Ajax.call([{
+                        methodname: 'quizaccess_examguardian_sync',
+                        args: {
+                            attemptid: attemptId,
+                            tabtoken: tabToken,
+                            eventtype: 'limit_reached',
+                            duration: 0,
+                        },
+                    }])[0].catch(() => {
+                        // Never block student if notification request fails.
+                    });
                 }
             }
         }

@@ -120,6 +120,7 @@ class restore_quizaccess_examguardian_subplugin extends restore_mod_quiz_access_
         $record->lastheartbeat = !empty($data->lastheartbeat) ? $this->apply_date_offset($data->lastheartbeat) : 0;
         $record->lasteventtime = !empty($data->lasteventtime) ? $this->apply_date_offset($data->lasteventtime) : 0;
         $record->autoclosed = !empty($data->autoclosed) ? 1 : 0;
+        $record->teachernotified = !empty($data->teachernotified) ? 1 : 0;
         $record->timecreated = !empty($data->timecreated) ? $this->apply_date_offset($data->timecreated) : time();
         $record->timemodified = !empty($data->timemodified) ? $this->apply_date_offset($data->timemodified) : time();
 

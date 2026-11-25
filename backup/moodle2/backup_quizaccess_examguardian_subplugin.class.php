@@ -76,6 +76,7 @@ class backup_quizaccess_examguardian_subplugin extends backup_mod_quiz_access_su
             'lastheartbeat',
             'lasteventtime',
             'autoclosed',
+            'teachernotified',
             'timecreated',
             'timemodified',
         ]);

@@ -64,6 +64,7 @@ class provider implements
                 'userid' => 'privacy:metadata:quizaccess_examguardian_att:userid',
                 'lastheartbeat' => 'privacy:metadata:quizaccess_examguardian_att:lastheartbeat',
                 'autoclosed' => 'privacy:metadata:quizaccess_examguardian_att:autoclosed',
+                'teachernotified' => 'privacy:metadata:quizaccess_examguardian_att:teachernotified',
                 'timecreated' => 'privacy:metadata:quizaccess_examguardian_att:timecreated',
                 'timemodified' => 'privacy:metadata:quizaccess_examguardian_att:timemodified',
             ],
@@ -268,6 +269,7 @@ class provider implements
                     $exportdata->supervisionstate = (object) [
                         'lastheartbeat' => !empty($st->lastheartbeat) ? transform::datetime((int) $st->lastheartbeat) : '',
                         'autoclosed' => transform::yesno(!empty($st->autoclosed)),
+                        'teachernotified' => transform::yesno(!empty($st->teachernotified)),
                         'timecreated' => transform::datetime((int) $st->timecreated),
                         'timemodified' => transform::datetime((int) $st->timemodified),
                     ];

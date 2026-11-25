@@ -52,4 +52,14 @@ $capabilities = [
             'manager' => CAP_ALLOW,
         ],
     ],
+    'quizaccess/examguardian:receivenotifications' => [
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'read',
+        'contextlevel' => CONTEXT_MODULE,
+        'archetypes' => [
+            'teacher' => CAP_ALLOW,
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+    ],
 ];

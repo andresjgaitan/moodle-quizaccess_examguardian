@@ -224,9 +224,13 @@ class incident_manager {
         $maxwarnings = (int) $settings->maxwarnings;
         $isdeterrent = ($settings->profilemode === settings_manager::MODE_DETERRENT);
         $autoclose = !empty($settings->autoclose) && !$isdeterrent && $maxwarnings > 0;
+        $notifyteacher = !empty($settings->notifyteacher) && !$isdeterrent && $maxwarnings > 0;
 
         // GDPR rule: when logincidents is OFF, write ZERO rows to att or log tables.
         if (empty($settings->logincidents)) {
+            if ($eventtype === 'limit_reached' && $notifyteacher) {
+                self::notify_teachers_once_volatile($attemptobj, $maxwarnings, $maxwarnings, false);
+            }
             return [
                 'ok' => true,
                 'logging' => false,
@@ -265,6 +269,7 @@ class incident_manager {
             $state->lastheartbeat = $now;
             $state->lasteventtime = 0;
             $state->autoclosed = 0;
+            $state->teachernotified = 0;
             $state->timecreated = $now;
             $state->timemodified = $now;
             $state->id = $DB->insert_record(settings_manager::TABLE_STATE, $state);
@@ -376,7 +381,21 @@ class incident_manager {
             $reviewurl = $attemptobj->review_url()->out(false);
         }
 
+        // Mark teacher notification flag atomically inside transaction (strictly 1 notification per attempt, anti-spam).
+        $shouldnotify = false;
+        if ($notifyteacher && $activecount >= $maxwarnings && empty($state->teachernotified)) {
+            $state->teachernotified = 1;
+            $state->timemodified = $now;
+            $DB->update_record(settings_manager::TABLE_STATE, $state);
+            $shouldnotify = true;
+        }
+
         $transaction->allow_commit();
+
+        // Dispatch Moodle Message API notification outside the DB transaction so messaging never blocks or rolls back attempt state.
+        if ($shouldnotify) {
+            self::notify_teachers_limit_reached($attemptobj, $activecount, $maxwarnings, $finished);
+        }
 
         $remaining = $maxwarnings > 0 ? max(0, $maxwarnings - $activecount) : -1;
 
@@ -422,10 +441,141 @@ class incident_manager {
             self::finish_attempt_authoritatively($attemptobj, $now);
         }
 
+        if (!empty($settings->notifyteacher)) {
+            $maxwarnings = (int) $settings->maxwarnings;
+            self::notify_teachers_once_volatile($attemptobj, $maxwarnings, $maxwarnings, true);
+        }
+
         return [
             'finished' => true,
             'reviewurl' => $attemptobj->review_url()->out(false),
         ];
+    }
+
+    /**
+     * Send at most one teacher notification per attempt in volatile mode (logincidents = 0) using PHP session state,
+     * ensuring ZERO rows are written to ExamGuardian att/log tables.
+     *
+     * @param quiz_attempt $attemptobj
+     * @param int $activecount
+     * @param int $maxwarnings
+     * @param bool $autoclosed
+     * @return void
+     */
+    private static function notify_teachers_once_volatile(
+        quiz_attempt $attemptobj,
+        int $activecount,
+        int $maxwarnings,
+        bool $autoclosed
+    ): void {
+        global $SESSION;
+
+        $attemptid = (int) $attemptobj->get_attemptid();
+        if (!isset($SESSION->examguardian_notified)) {
+            $SESSION->examguardian_notified = [];
+        }
+        if (!empty($SESSION->examguardian_notified[$attemptid])) {
+            return;
+        }
+        $SESSION->examguardian_notified[$attemptid] = true;
+
+        self::notify_teachers_limit_reached($attemptobj, $activecount, $maxwarnings, $autoclosed);
+    }
+
+    /**
+     * Notify course teachers with quizaccess/examguardian:receivenotifications when a student reaches the incident limit.
+     *
+     * GDPR data minimisation: sends only student full name, quiz name, attempt number, count (X / Y),
+     * attempt status (auto-submitted or in progress), and link to the teacher report — NEVER student justifications.
+     *
+     * @param quiz_attempt $attemptobj
+     * @param int $activecount
+     * @param int $maxwarnings
+     * @param bool $autoclosed
+     * @return void
+     */
+    public static function notify_teachers_limit_reached(
+        quiz_attempt $attemptobj,
+        int $activecount,
+        int $maxwarnings,
+        bool $autoclosed
+    ): void {
+        $context = $attemptobj->get_context();
+        $userid = (int) $attemptobj->get_userid();
+        $recipients = get_users_by_capability(
+            $context,
+            'quizaccess/examguardian:receivenotifications',
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            false,
+            true
+        );
+
+        if (empty($recipients)) {
+            return;
+        }
+
+        $student = \core_user::get_user($userid);
+        if (!$student) {
+            return;
+        }
+
+        $studentname = fullname($student);
+        $quizname = format_string($attemptobj->get_quiz_name(), true, ['context' => $context]);
+        $attemptnumber = (int) $attemptobj->get_attempt_number();
+        $reporturl = new \moodle_url('/mod/quiz/accessrule/examguardian/report.php', [
+            'id' => $attemptobj->get_cmid(),
+        ]);
+        $noreply = \core_user::get_noreply_user();
+        $stringman = get_string_manager();
+
+        foreach ($recipients as $recipient) {
+            if ((int) $recipient->id === $userid) {
+                continue;
+            }
+
+            $lang = !empty($recipient->lang) ? $recipient->lang : null;
+            $statuskey = $autoclosed ? 'notification_status_autoclosed' : 'notification_status_inprogress';
+            $a = (object) [
+                'studentname' => $studentname,
+                'quizname' => $quizname,
+                'attemptnumber' => $attemptnumber,
+                'activecount' => $activecount,
+                'maxwarnings' => $maxwarnings,
+                'status' => $stringman->get_string($statuskey, 'quizaccess_examguardian', null, $lang),
+                'reporturl' => $reporturl->out(false),
+            ];
+
+            $subject = $stringman->get_string('notification_limit_subject', 'quizaccess_examguardian', $a, $lang);
+            $fullmessage = $stringman->get_string('notification_limit_body', 'quizaccess_examguardian', $a, $lang);
+            $smallmessage = $stringman->get_string('notification_limit_small', 'quizaccess_examguardian', $a, $lang);
+            $contexturlname = $stringman->get_string('notification_contexturlname', 'quizaccess_examguardian', null, $lang);
+
+            $message = new \core\message\message();
+            $message->component = 'quizaccess_examguardian';
+            $message->name = 'limit_reached';
+            $message->userfrom = $noreply;
+            $message->userto = $recipient;
+            $message->subject = $subject;
+            $message->fullmessage = $fullmessage;
+            $message->fullmessageformat = FORMAT_PLAIN;
+            $message->fullmessagehtml = text_to_html($fullmessage, false, false, true);
+            $message->smallmessage = $smallmessage;
+            $message->notification = 1;
+            $message->contexturl = $reporturl;
+            $message->contexturlname = $contexturlname;
+            $message->courseid = (int) $attemptobj->get_courseid();
+
+            try {
+                message_send($message);
+            } catch (\Throwable $e) {
+                debugging('ExamGuardian teacher notification failed: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            }
+        }
     }
 
     /**

@@ -44,5 +44,21 @@ function xmldb_quizaccess_examguardian_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026112501, 'quizaccess', 'examguardian');
     }
 
+    if ($oldversion < 2026112502) {
+        $settingstable = new xmldb_table('quizaccess_examguardian');
+        $notifyfield = new xmldb_field('notifyteacher', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1', 'autoclose');
+        if (!$dbman->field_exists($settingstable, $notifyfield)) {
+            $dbman->add_field($settingstable, $notifyfield);
+        }
+
+        $statetable = new xmldb_table('quizaccess_examguardian_att');
+        $notifiedfield = new xmldb_field('teachernotified', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'autoclosed');
+        if (!$dbman->field_exists($statetable, $notifiedfield)) {
+            $dbman->add_field($statetable, $notifiedfield);
+        }
+
+        upgrade_plugin_savepoint(true, 2026112502, 'quizaccess', 'examguardian');
+    }
+
     return true;
 }

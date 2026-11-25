@@ -49,6 +49,7 @@ final class backup_restore_test extends advanced_testcase {
             'examguardian_inactivityseconds' => 25,
             'examguardian_maxwarnings' => 4,
             'examguardian_autoclose' => 1,
+            'examguardian_notifyteacher' => 0,
             'examguardian_preflightmessage' => 'Custom preflight notice',
             'examguardian_closedmessage' => 'Custom auto-closed notice',
             // Leaving modalmessage equal to the built-in default must store NULL in DB to preserve dynamic en/es.
@@ -78,6 +79,7 @@ final class backup_restore_test extends advanced_testcase {
         $this->assertEquals(25, (int) $restored->inactivityseconds);
         $this->assertEquals(4, (int) $restored->maxwarnings);
         $this->assertEquals(1, (int) $restored->autoclose);
+        $this->assertEquals(0, (int) $restored->notifyteacher);
         $this->assertEquals('Custom preflight notice', $restored->preflightmessage);
         $this->assertEquals('Custom auto-closed notice', $restored->closedmessage);
         $this->assertNull($restored->modalmessage);

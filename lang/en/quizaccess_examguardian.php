@@ -29,7 +29,11 @@ $string['pluginname'] = 'ExamGuardian';
 // Capabilities (admin/teacher facing).
 $string['examguardian:configure'] = 'Configure ExamGuardian settings on a quiz';
 $string['examguardian:manageincidents'] = 'Cancel ExamGuardian incidents and purge incident logs';
+$string['examguardian:receivenotifications'] = 'Receive ExamGuardian notifications when a student reaches the incident limit';
 $string['examguardian:viewreports'] = 'View and export ExamGuardian incident reports';
+
+// Message provider.
+$string['messageprovider:limit_reached'] = 'Notification when a student reaches the ExamGuardian incident limit';
 
 // Global administration settings.
 $string['admin_default_mode_desc'] = 'Default quick mode preselected when creating a new quiz. Teachers can freely adjust every setting per quiz.';
@@ -50,16 +54,16 @@ $string['mode_recommended_badge'] = 'Recommended';
 $string['mode_custom'] = 'Customised';
 
 $string['mode_deterrent'] = 'Deterrent Mode';
-$string['mode_deterrent_short'] = 'Reminders only, no penalties';
+$string['mode_deterrent_short'] = 'On-screen reminders only, no penalties';
 $string['mode_deterrent_help'] = "This mode displays messages to the student when a cheating attempt is detected.\n\nSome advanced detectors are disabled.\n\nNo penalties are applied; it only displays messages.";
 
 $string['mode_balanced'] = 'Balanced Mode';
-$string['mode_balanced_short'] = 'Key detectors with margin';
-$string['mode_balanced_help'] = "This mode includes advanced detectors and settings that give the student a courtesy margin before any penalties apply.";
+$string['mode_balanced_short'] = 'Key detectors with margin and teacher alert if the limit is reached';
+$string['mode_balanced_help'] = "This mode includes the main detectors and settings that give the student a courtesy margin.\n\nWhen the allowed incident limit is reached, the student can continue the exam, but an automatic notification is sent to the teacher.";
 
 $string['mode_strict'] = 'Strict Mode';
-$string['mode_strict_short'] = 'All detectors enabled';
-$string['mode_strict_help'] = "All detectors are active.\n\nIf the student reaches the maximum limit of cheating attempts, the attempt ends automatically submitting all answered questions.";
+$string['mode_strict_short'] = 'All detectors, teacher alert, and auto-submit if the limit is reached';
+$string['mode_strict_help'] = "All detectors are active.\n\nIf the student reaches the maximum limit of cheating attempts, the teacher is notified and the attempt ends automatically submitting all answered questions.";
 
 $string['overwrite_confirm_title'] = 'Replace customised settings?';
 $string['overwrite_confirm_body'] = 'You have manually adjusted one or more ExamGuardian options. Switching modes will overwrite those custom values with the selected mode preset. Do you want to continue?';
@@ -129,8 +133,11 @@ $string['initialgrace_help'] = "The first message shown when an incident is dete
 $string['maxwarnings'] = 'Maximum incidents allowed';
 $string['maxwarnings_help'] = "Maximum number of active incidents allowed per attempt (0 = unlimited).\n\nThe counter belongs to each individual attempt and restarts at 0 on a new attempt.";
 
+$string['notifyteacher'] = 'Notify the teacher when the allowed incident limit is reached';
+$string['notifyteacher_help'] = "Sends a single automatic notification to the course teachers (in Moodle and/or by email according to their preferences) when a student reaches the allowed incident limit in an attempt.\n\nThe alert includes a direct link to the incident dashboard without exposing sensitive data.";
+
 $string['autoclose'] = 'Auto-submit exam when the allowed incident limit is reached';
-$string['autoclose_help'] = "When enabled and active incidents reach the maximum limit, the server automatically submits the attempt grading all saved answers and redirects to the review page according to Moodle quiz settings.\n\nIt never forces a 0 grade.";
+$string['autoclose_help'] = "When enabled and active incidents reach the maximum limit, the server automatically submits the attempt grading all saved answers and redirects to the review page according to Moodle quiz settings.\n\nIt never forces a 0 grade.\n\nIf this option is disabled, the student will be able to finish the exam normally.";
 
 // Group 4 fields & help (4 editable messages).
 $string['preflightmessage'] = 'Pre-attempt screen message';
@@ -301,6 +308,14 @@ $string['purge_confirm_yes'] = 'Delete all data';
 
 $string['autoclosenotenabled'] = 'Automatic attempt submission is not enabled for this quiz.';
 
+// Teacher notifications (Moodle Message API — GDPR minimised, never includes student justification text).
+$string['notification_limit_subject'] = 'ExamGuardian: Incident limit reached in "{$a->quizname}"';
+$string['notification_limit_small'] = '{$a->studentname} reached {$a->activecount}/{$a->maxwarnings} incidents in "{$a->quizname}" (Attempt {$a->attemptnumber}).';
+$string['notification_limit_body'] = "Hello,\n\nStudent {\$a->studentname} has reached the configured incident limit ({\$a->activecount} / {\$a->maxwarnings}) in the quiz \"{\$a->quizname}\" (Attempt {\$a->attemptnumber}).\n\nAttempt status: {\$a->status}\n\nReview the incident dashboard here:\n{\$a->reporturl}";
+$string['notification_contexturlname'] = 'Open ExamGuardian incident dashboard';
+$string['notification_status_autoclosed'] = 'Submitted automatically';
+$string['notification_status_inprogress'] = 'Still in progress (student may finish normally)';
+
 // Moodle Privacy API metadata strings.
 $string['privacy:metadata:quizaccess_examguardian'] = 'Stores ExamGuardian configuration per quiz, including the ID of the user who last modified the settings.';
 $string['privacy:metadata:quizaccess_examguardian:quizid'] = 'The ID of the quiz.';
@@ -313,6 +328,7 @@ $string['privacy:metadata:quizaccess_examguardian_att:attemptid'] = 'The ID of t
 $string['privacy:metadata:quizaccess_examguardian_att:userid'] = 'The ID of the student taking the attempt.';
 $string['privacy:metadata:quizaccess_examguardian_att:lastheartbeat'] = 'The timestamp of the last integrity heartbeat received.';
 $string['privacy:metadata:quizaccess_examguardian_att:autoclosed'] = 'Whether the attempt was automatically submitted upon reaching the incident limit.';
+$string['privacy:metadata:quizaccess_examguardian_att:teachernotified'] = 'Whether course teachers have already been notified that the incident limit was reached on this attempt.';
 $string['privacy:metadata:quizaccess_examguardian_att:timecreated'] = 'The time when attempt supervision started.';
 $string['privacy:metadata:quizaccess_examguardian_att:timemodified'] = 'The time when supervision state was last updated.';
 

@@ -29,7 +29,11 @@ $string['pluginname'] = 'ExamGuardian';
 // Capabilities (docente / administración).
 $string['examguardian:configure'] = 'Configurar los ajustes de ExamGuardian en un cuestionario';
 $string['examguardian:manageincidents'] = 'Cancelar incidencias y borrar registros de incidencias de ExamGuardian';
+$string['examguardian:receivenotifications'] = 'Recibir notificaciones de ExamGuardian cuando un alumno alcanza el límite de incidencias';
 $string['examguardian:viewreports'] = 'Ver y exportar el panel de incidencias de ExamGuardian';
+
+// Proveedor de mensajes.
+$string['messageprovider:limit_reached'] = 'Notificación cuando un alumno alcanza el límite de incidencias de ExamGuardian';
 
 // Administración global.
 $string['admin_default_mode_desc'] = 'Modo rápido preseleccionado al crear un nuevo cuestionario. El docente mantiene libertad total para modificar cualquier ajuste en cada cuestionario.';
@@ -50,16 +54,16 @@ $string['mode_recommended_badge'] = 'Recomendado';
 $string['mode_custom'] = 'Personalizado';
 
 $string['mode_deterrent'] = 'Modo Disuasorio';
-$string['mode_deterrent_short'] = 'Solo avisos, sin penalizaciones';
+$string['mode_deterrent_short'] = 'Solo avisos en pantalla, sin penalizaciones';
 $string['mode_deterrent_help'] = "Este modo mostrará mensajes al alumno cuando se detecte algún intento de hacer trampa.\n\nAlgunos detectores avanzados están desactivados.\n\nNo aplicará ninguna penalización, solo mostrará los mensajes.";
 
 $string['mode_balanced'] = 'Modo Equilibrado';
-$string['mode_balanced_short'] = 'Detectores principales con margen';
-$string['mode_balanced_help'] = "Este modo incluye detectores avanzados y configuraciones que permiten al alumno tener cierto margen antes de aplicar penalizaciones.";
+$string['mode_balanced_short'] = 'Detectores principales con margen y notificación al docente al superar el límite';
+$string['mode_balanced_help'] = "Este modo incluye los detectores principales y configuraciones que permiten al alumno tener cierto margen.\n\nAl alcanzar el límite de incidencias permitidas, el alumno puede continuar con el examen pero se envía una notificación automática al docente.";
 
 $string['mode_strict'] = 'Modo Estricto';
-$string['mode_strict_short'] = 'Todos los detectores activados';
-$string['mode_strict_help'] = "Se aplican todas las detecciones.\n\nSi el alumno alcanza el límite de intentos de hacer trampa, el intento finaliza automáticamente entregando las preguntas contestadas.";
+$string['mode_strict_short'] = 'Todos los detectores, notificación al docente y entrega automática al superar el límite';
+$string['mode_strict_help'] = "Se aplican todas las detecciones.\n\nSi el alumno alcanza el límite de intentos de hacer trampa, se notifica al docente y el intento finaliza automáticamente entregando las preguntas contestadas.";
 
 $string['overwrite_confirm_title'] = '¿Sobrescribir ajustes personalizados?';
 $string['overwrite_confirm_body'] = 'Has modificado manualmente una o varias opciones de ExamGuardian. Cambiar de modo sobrescribirá esos ajustes personalizados con los valores del modo seleccionado. ¿Deseas continuar?';
@@ -129,8 +133,11 @@ $string['initialgrace_help'] = "El primer mensaje cuando se detecta alguna incid
 $string['maxwarnings'] = 'Máximo de incidencias permitidas';
 $string['maxwarnings_help'] = "Número máximo de incidencias activas permitidas por intento (0 = sin límite).\n\nEl contador es independiente para cada intento y arranca en 0 en un nuevo intento.";
 
+$string['notifyteacher'] = 'Enviar una notificación al docente al alcanzar el límite de incidencias permitidas';
+$string['notifyteacher_help'] = "Envía una única notificación automática al profesorado del curso (en Moodle y/o por correo electrónico según sus preferencias) cuando un alumno alcanza el límite de incidencias permitidas en un intento.\n\nEl aviso incluye un enlace directo al panel de incidencias sin exponer datos sensibles.";
+
 $string['autoclose'] = 'Entregar el examen automáticamente al alcanzar el límite de incidencias permitidas';
-$string['autoclose_help'] = "Cuando está activo y las incidencias alcanzan el límite máximo permitido, el servidor entrega el intento calificando las respuestas guardadas y redirige a la revisión según la configuración de Moodle.\n\nNunca fuerza calificación 0.";
+$string['autoclose_help'] = "Cuando está activo y las incidencias alcanzan el límite máximo permitido, el servidor entrega el intento calificando las respuestas guardadas y redirige a la revisión según la configuración de Moodle.\n\nNunca fuerza calificación 0.\n\nSi no se activa esta opción, el alumno podrá terminar el examen con normalidad.";
 
 // Grupo 4: 4 mensajes personalizables.
 $string['preflightmessage'] = 'Mensaje de la pantalla previa';
@@ -301,6 +308,14 @@ $string['purge_confirm_yes'] = 'Borrar todos los datos';
 
 $string['autoclosenotenabled'] = 'La entrega automática del intento no está habilitada para este cuestionario.';
 
+// Notificaciones al docente (Moodle Message API — minimizadas RGPD, nunca incluyen justificaciones del alumno).
+$string['notification_limit_subject'] = 'ExamGuardian: Límite de incidencias alcanzado en «{$a->quizname}»';
+$string['notification_limit_small'] = '{$a->studentname} alcanzó {$a->activecount}/{$a->maxwarnings} incidencias en «{$a->quizname}» (Intento {$a->attemptnumber}).';
+$string['notification_limit_body'] = "Hola,\n\nEl estudiante {\$a->studentname} ha alcanzado el límite de incidencias configurado ({\$a->activecount} / {\$a->maxwarnings}) en el cuestionario «{\$a->quizname}» (Intento {\$a->attemptnumber}).\n\nEstado del intento: {\$a->status}\n\nPuedes revisar el panel de incidencias aquí:\n{\$a->reporturl}";
+$string['notification_contexturlname'] = 'Abrir panel de incidencias de ExamGuardian';
+$string['notification_status_autoclosed'] = 'Entregado automáticamente';
+$string['notification_status_inprogress'] = 'Continúa en curso (el alumno puede finalizar con normalidad)';
+
 // Cadenas de Moodle Privacy API.
 $string['privacy:metadata:quizaccess_examguardian'] = 'Almacena la configuración de ExamGuardian por cuestionario, incluyendo el ID del usuario que la modificó por última vez.';
 $string['privacy:metadata:quizaccess_examguardian:quizid'] = 'El ID del cuestionario.';
@@ -313,6 +328,7 @@ $string['privacy:metadata:quizaccess_examguardian_att:attemptid'] = 'El ID del i
 $string['privacy:metadata:quizaccess_examguardian_att:userid'] = 'El ID del estudiante que realiza el intento.';
 $string['privacy:metadata:quizaccess_examguardian_att:lastheartbeat'] = 'La marca temporal del último heartbeat de integridad recibido.';
 $string['privacy:metadata:quizaccess_examguardian_att:autoclosed'] = 'Indica si el intento fue entregado automáticamente al alcanzar el límite de incidencias.';
+$string['privacy:metadata:quizaccess_examguardian_att:teachernotified'] = 'Indica si ya se ha enviado la notificación automática al profesorado al alcanzar el límite de incidencias en este intento.';
 $string['privacy:metadata:quizaccess_examguardian_att:timecreated'] = 'La fecha y hora de inicio de la supervisión del intento.';
 $string['privacy:metadata:quizaccess_examguardian_att:timemodified'] = 'La fecha y hora de la última actualización del estado de supervisión.';
 

@@ -172,6 +172,13 @@ if ($ADMIN->fulltree) {
     ));
 
     $settings->add(new admin_setting_configcheckbox(
+        'quizaccess_examguardian/default_notifyteacher',
+        get_string('notifyteacher', 'quizaccess_examguardian'),
+        get_string('notifyteacher_help', 'quizaccess_examguardian'),
+        $balanced['notifyteacher']
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
         'quizaccess_examguardian/default_autoclose',
         get_string('autoclose', 'quizaccess_examguardian'),
         get_string('autoclose_help', 'quizaccess_examguardian'),

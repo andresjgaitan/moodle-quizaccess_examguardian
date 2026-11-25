@@ -72,6 +72,7 @@ class settings_manager {
         'initialgrace',
         'maxwarnings',
         'autoclose',
+        'notifyteacher',
         'preflightmessage',
         'modalmessage',
         'inactivitymessage',
@@ -97,6 +98,7 @@ class settings_manager {
         'detectsession',
         'initialgrace',
         'autoclose',
+        'notifyteacher',
     ];
 
     /** @var string[] Text fields that default dynamically via get_string() when empty. */
@@ -127,14 +129,15 @@ class settings_manager {
                 'detectprint' => 1,
                 'detectprintscreen' => 1,
                 'detectdevtools' => 1,
-                'detectoverlays' => 1,
-                'detectinactivity' => 1,
+                'detectoverlays' => 0,
+                'detectinactivity' => 0,
                 'inactivityseconds' => 15,
-                'detectsession' => 1,
+                'detectsession' => 0,
                 'heartbeatinterval' => 20,
                 'initialgrace' => 0,
                 'maxwarnings' => 0,
                 'autoclose' => 0,
+                'notifyteacher' => 0,
             ],
             self::MODE_BALANCED => [
                 'logincidents' => 1,
@@ -148,7 +151,7 @@ class settings_manager {
                 'detectprint' => 1,
                 'detectprintscreen' => 1,
                 'detectdevtools' => 1,
-                'detectoverlays' => 1,
+                'detectoverlays' => 0,
                 'detectinactivity' => 1,
                 'inactivityseconds' => 15,
                 'detectsession' => 1,
@@ -156,6 +159,7 @@ class settings_manager {
                 'initialgrace' => 1,
                 'maxwarnings' => 5,
                 'autoclose' => 0,
+                'notifyteacher' => 1,
             ],
             self::MODE_STRICT => [
                 'logincidents' => 1,
@@ -177,6 +181,7 @@ class settings_manager {
                 'initialgrace' => 1,
                 'maxwarnings' => 3,
                 'autoclose' => 1,
+                'notifyteacher' => 1,
             ],
         ];
     }
