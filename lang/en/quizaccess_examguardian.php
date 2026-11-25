@@ -42,10 +42,10 @@ $string['admin_defaults_heading'] = 'Default settings for new quizzes';
 $string['admin_messages_bilingual_note'] = 'Leave any message blank to automatically use the built-in translated text in the student\'s active language (English / Spanish).';
 
 // Quiz settings form: header, intro, master switch, and modes (teacher facing).
-$string['section_header'] = 'Anti-cheating detectors (ExamGuardian)';
-$string['section_intro'] = 'In this section you can enable supervision features that make cheating harder during this exam, such as detecting attempts to copy question text into an AI tool, switching tabs or windows to look up information, printing the quiz, taking a screenshot, etc.';
+$string['section_header'] = 'Exam incident detectors - academic integrity';
+$string['section_intro'] = 'In this section you can enable automatic detection features to help prevent cheating during the exam, such as detecting attempts to copy questions into an AI tool, switching tabs or windows, printing the quiz, or taking screenshots.';
 
-$string['enabled'] = 'Enable anti-cheating features in this quiz';
+$string['enabled'] = 'Enable exam incident detectors and academic integrity in this quiz';
 $string['enabled_help'] = 'If you enable this option, the system will detect possible actions a student may perform to attempt to cheat during the exam.';
 
 $string['mode_intro'] = 'Configure which detection methods you want to enable for this quiz. Choose one of the three preset modes below, or adjust each option manually.';
@@ -90,29 +90,29 @@ $string['detectpaste'] = 'Prevent pasting text into open answers';
 $string['detectpaste_help'] = "Prevents pasting external text into student answer fields and displays a brief reminder.\n\nDoes not count as a major incident.";
 
 $string['detectcopycut'] = 'Detect copying or cutting (Ctrl+C / Ctrl+X)';
-$string['detectcopycut_help'] = "Prevents the student from copying or cutting question content.\n\nDoes not apply to text inside writing answer fields.\n\nCounts as a major incident.";
+$string['detectcopycut_help'] = "Prevents the student from copying or cutting question content.\n\nDoes not apply to text inside writing answer fields.\n\nViolating this counts as a major incident.";
 
 $string['detectprint'] = 'Block printing or saving the page';
-$string['detectprint_help'] = "Hides exam content in print view and detects Ctrl+P or browser print/save requests.\n\nCounts as a major incident.";
+$string['detectprint_help'] = "Hides exam content in print view and detects Ctrl+P or browser print/save requests.\n\nViolating this counts as a major incident.";
 
 $string['detectprintscreen'] = 'Detect screenshots (PrintScreen)';
-$string['detectprintscreen_help'] = "Immediately blurs exam questions and shows a warning modal when the PrintScreen key is pressed.\n\nNote: Operating system capture tools cannot be detected from a standard browser.\n\nThis option is recommended together with tab or window switch detection.\n\nCounts as a major incident.";
+$string['detectprintscreen_help'] = "Immediately blurs exam questions and shows a warning modal when the PrintScreen key is pressed.\n\nNote: Operating system capture tools cannot be detected from a standard browser.\n\nThis option is recommended together with tab or window switch detection.\n\nViolating this counts as a major incident.";
 
 $string['detectdevtools'] = 'Block code inspection tools';
-$string['detectdevtools_help'] = "Blocks common browser inspection shortcuts (F12, Ctrl+Shift+I/J/C, Ctrl+U) and prints a polite academic integrity message inside the browser console.\n\nCounts as a major incident.";
+$string['detectdevtools_help'] = "Blocks common browser inspection shortcuts (F12, Ctrl+Shift+I/J/C, Ctrl+U) and prints a polite academic integrity message inside the browser console.\n\nViolating this counts as a major incident.";
 
 $string['detectoverlays'] = 'Detect floating extension panels (e.g. AI assistants)';
-$string['detectoverlays_help'] = "Hides and flags large floating panels injected into the page by third-party browser extensions (such as AI assistants).\n\nDoes not collect extension names or page dumps.\n\nCounts as a major incident.";
+$string['detectoverlays_help'] = "Hides and flags large floating panels injected into the page by third-party browser extensions (such as AI assistants).\n\nDoes not collect extension names or page dumps.\n\nViolating this counts as a major incident.";
 
 // Group 2 fields & help.
 $string['requirefullscreen'] = 'Require fullscreen during the exam';
-$string['requirefullscreen_help'] = "Prompts the student to enter fullscreen upon opening the exam and maintain it during the attempt.\n\nNavigating between pages offers a neutral one-click re-entry prompt without penalty.\n\nCounts as a major incident.";
+$string['requirefullscreen_help'] = "Prompts the student to enter fullscreen upon opening the exam and maintain it during the attempt.\n\nNavigating between pages offers a neutral one-click re-entry prompt without penalty.\n\nViolating this counts as a major incident.";
 
 $string['detectfocus'] = 'Detect if the student switches window or tab';
-$string['detectfocus_help'] = "This option requires the student to keep the exam window active.\n\nA student might try to use another application to take screenshots or look up information on the internet.\n\nCounts as a major incident.";
+$string['detectfocus_help'] = "This option requires the student to keep the exam window active.\n\nA student might try to use another application to take screenshots or look up information on the internet.\n\nViolating this counts as a major incident.";
 
 $string['focusgrace'] = 'Courtesy time before showing notice (seconds)';
-$string['focusgrace_help'] = "Time elapsed between detecting a tab switch and showing the message and saving the incident.\n\nThis margin may be helpful, for example, if the student dismisses an unexpected notification from another program.\n\nCounts as a major incident.";
+$string['focusgrace_help'] = "Time elapsed between detecting a tab switch and showing the message and saving the incident.\n\nThis margin may be helpful, for example, if the student dismisses an unexpected notification from another program.\n\nViolating this counts as a major incident.";
 
 $string['detectinactivity'] = 'Detect prolonged inactivity';
 $string['detectinactivity_help'] = "A student might be using another device to cheat, such as another computer to type questions or taking a photo with a mobile phone. This may indicate suspected cheating.\n\nThe system displays a friendly message.\n\nDoes not count as a major incident and is not saved in the incident log.";
@@ -121,7 +121,7 @@ $string['inactivityseconds'] = 'Inactivity time (seconds)';
 $string['inactivityseconds_help'] = "Seconds without user interaction before showing the inactivity reminder.\n\nDefault: 15 seconds (range: 5 to 300 seconds).";
 
 $string['detectsession'] = 'Prevent opening the exam in multiple tabs or devices at once';
-$string['detectsession_help'] = "Verifies on the server that only one active browser tab or session is accessing the same attempt simultaneously.\n\nRequires incident logging to be enabled.\n\nCounts as a major incident.";
+$string['detectsession_help'] = "Verifies on the server that only one active browser tab or session is accessing the same attempt simultaneously.\n\nRequires incident logging to be enabled.\n\nViolating this counts as a major incident.";
 
 $string['heartbeatinterval'] = 'Periodic connection check (seconds)';
 $string['heartbeatinterval_help'] = "Frequency of integrity connection checks sent to the server (range: 10 to 60 seconds).\n\nProlonged disconnection logs a technical alert for the teacher without ever expelling the student.";
@@ -179,7 +179,7 @@ $string['rule_summary_session'] = 'Only one active browser tab or session per at
 $string['default_preflightmessage'] = "Important: this assessment includes techniques to detect potential cheating and ensure fair conditions for all students.\n\nBy taking this assessment, you commit to acting with honesty and professional integrity, completing the work on your own without resorting to unauthorised assistance.\n\nReview the active rules before starting:";
 $string['default_modalmessage'] = 'Please remain within the exam environment and follow the active rules to continue your attempt normally.';
 $string['default_inactivitymessage'] = 'Inactivity has been detected during this assessment that could be considered suspicious. Please resume your activity as soon as possible.';
-$string['default_closedmessage'] = "The limit of detected anti-cheating incidents for this exam has been reached.\n\nYour attempt has been automatically submitted keeping all your saved answers.\n\nClick \"Continue\" to go to the attempt review page.";
+$string['default_closedmessage'] = "The limit of detected academic integrity incidents for this exam has been reached.\n\nYour attempt has been automatically submitted keeping all your saved answers.\n\nClick \"Continue\" to go to the attempt review page.";
 $string['default_consolemessage'] = "Important: this assessment includes techniques to detect potential cheating and ensure fair conditions for all students.\n\nBy taking this assessment, you commit to acting with honesty and professional integrity, completing the work on your own without resorting to unauthorised assistance.";
 $string['console_warning_title'] = 'Exam Supervision Notice';
 
@@ -231,7 +231,7 @@ $string['modal_body_grace'] = 'We detected an event outside the assessment rules
 $string['modal_body_deterrent'] = 'Please remember to follow the assessment rules. This reminder does not penalise or close your attempt.';
 $string['modal_body_remaining'] = 'Incident {$a->current} of {$a->max} recorded. You have {$a->remaining} remaining opportunity/opportunities before the attempt is automatically submitted preserving your saved answers.';
 $string['modal_body_no_autoclose'] = 'Incident {$a->current} of {$a->max} recorded. Your attempt remains open and teachers can review this incident.';
-$string['modal_body_closed'] = "The limit of detected anti-cheating incidents for this exam has been reached.\n\nYour attempt has been automatically submitted keeping all your saved answers.\n\nClick \"Continue\" to go to the attempt review page.";
+$string['modal_body_closed'] = "The limit of detected academic integrity incidents for this exam has been reached.\n\nYour attempt has been automatically submitted keeping all your saved answers.\n\nClick \"Continue\" to go to the attempt review page.";
 $string['modal_body_reentry'] = 'To view the exam questions, please activate fullscreen mode. Starting or changing pages does not count as an incident.';
 $string['modal_body_network'] = 'We could not reach the Moodle server for a moment. Your attempt has NOT been closed—please check your internet connection and click "Return to test".';
 
