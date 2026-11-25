@@ -242,6 +242,7 @@ export const init = (containerId) => {
             new window.bootstrap.Popover(btn, {
                 trigger: 'click hover focus',
                 html: false,
+                customClass: 'quizaccess-examguardian-popover',
             });
         }
     });

@@ -147,7 +147,175 @@ const isSuspiciousExternalOverlay = (node) => {
 };
 
 /**
- * Initialise ExamGuardian monitoring on an active quiz attempt page.
+ * Lightweight anti-copy/capture protection exclusively for students on review.php.
+ *
+ * Blocks copy, cut, text selection/drag, right-click, print/PDF, PrintScreen (with blur),
+ * and DevTools shortcuts without fullscreen, focus tracking, inactivity, heartbeat, or DB writes.
+ *
+ * @param {HTMLElement|null} pageContainer Main Moodle page container.
+ */
+const initReviewProtection = async(pageContainer) => {
+    let labels = {
+        title: 'Action restricted',
+        message: 'You cannot copy this information.',
+        ok: 'Understood',
+    };
+    try {
+        const fetched = await Str.get_strings([
+            {key: 'minor_notice_title', component: 'quizaccess_examguardian'},
+            {key: 'review_copy_blocked', component: 'quizaccess_examguardian'},
+            {key: 'btn_understood', component: 'quizaccess_examguardian'},
+        ]);
+        labels = {title: fetched[0], message: fetched[1], ok: fetched[2]};
+    } catch (e) {
+        // Keep fallback labels.
+    }
+
+    let overlayOpen = false;
+    let overlayEl = null;
+    let previousFocus = null;
+    let lastShownAt = 0;
+    let lastMouseButton = -1;
+
+    const setBackgroundState = (active, withBlur) => {
+        if (!pageContainer) {
+            return;
+        }
+        if (active) {
+            pageContainer.setAttribute('inert', '');
+            if (withBlur) {
+                pageContainer.classList.add('quizaccess-examguardian-content-blurred');
+            }
+        } else {
+            pageContainer.removeAttribute('inert');
+            pageContainer.classList.remove('quizaccess-examguardian-content-blurred');
+        }
+    };
+
+    const closeNotice = () => {
+        if (overlayEl) {
+            overlayEl.remove();
+            overlayEl = null;
+        }
+        overlayOpen = false;
+        setBackgroundState(false, false);
+        if (previousFocus && typeof previousFocus.focus === 'function') {
+            try {
+                previousFocus.focus();
+            } catch (e) {
+                // Ignore focus error.
+            }
+        }
+        previousFocus = null;
+    };
+
+    const showReviewNotice = async(withBlur = false) => {
+        const now = Date.now();
+        if (overlayOpen || (now - lastShownAt) < CLIENT_DEBOUNCE_MS) {
+            return;
+        }
+        lastShownAt = now;
+        if (withBlur) {
+            setBackgroundState(true, true);
+        }
+
+        try {
+            const {html} = await Templates.renderForPromise('quizaccess_examguardian/minor_notice', {
+                title: labels.title,
+                message: labels.message,
+                oklabel: labels.ok,
+                hasbadge: false,
+                hasnocountnote: false,
+                blur: withBlur,
+            });
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = html;
+            const node = wrapper.firstElementChild;
+            if (!node) {
+                setBackgroundState(false, false);
+                return;
+            }
+            previousFocus = document.activeElement;
+            overlayOpen = true;
+            overlayEl = node;
+            setBackgroundState(true, withBlur);
+            document.body.appendChild(node);
+
+            const btn = node.querySelector('[data-action="eg-close-minor"]');
+            if (btn) {
+                btn.focus();
+                btn.addEventListener('click', closeNotice);
+            }
+        } catch (e) {
+            setBackgroundState(false, false);
+        }
+    };
+
+    document.addEventListener('mousedown', (e) => {
+        lastMouseButton = e.button;
+    }, true);
+
+    document.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        showReviewNotice(false);
+    });
+
+    document.addEventListener('selectstart', (e) => {
+        if (lastMouseButton === 2 || (e.target && e.target.closest && e.target.closest('[data-region="eg-minor-overlay"]'))) {
+            return;
+        }
+        e.preventDefault();
+        if (lastMouseButton === 0) {
+            showReviewNotice(false);
+        }
+    });
+
+    document.addEventListener('dragstart', (e) => {
+        e.preventDefault();
+        showReviewNotice(false);
+    });
+
+    const onCopyCut = (e) => {
+        e.preventDefault();
+        showReviewNotice(false);
+    };
+    document.addEventListener('copy', onCopyCut);
+    document.addEventListener('cut', onCopyCut);
+
+    window.addEventListener('beforeprint', () => {
+        showReviewNotice(false);
+    });
+
+    document.addEventListener('keydown', (e) => {
+        const key = (e.key || '').toLowerCase();
+        const ctrlOrMeta = e.ctrlKey || e.metaKey;
+
+        if (e.key === 'PrintScreen' || e.code === 'PrintScreen') {
+            showReviewNotice(true);
+            return;
+        }
+
+        const blockedCombo =
+            e.key === 'F12' ||
+            (ctrlOrMeta && ['c', 'x', 'p', 'u'].includes(key)) ||
+            (ctrlOrMeta && e.shiftKey && ['i', 'j', 'c'].includes(key)) ||
+            (e.metaKey && e.altKey && ['i', 'j', 'c'].includes(key));
+
+        if (blockedCombo) {
+            e.preventDefault();
+            showReviewNotice(false);
+        }
+    });
+
+    document.addEventListener('keyup', (e) => {
+        if (e.key === 'PrintScreen' || e.code === 'PrintScreen') {
+            showReviewNotice(true);
+        }
+    });
+};
+
+/**
+ * Initialise ExamGuardian monitoring on an active quiz attempt page (or lightweight review protection).
  *
  * @param {string} configElementId DOM ID of the hidden element holding JSON supervision settings.
  */
@@ -164,9 +332,16 @@ export const init = async(configElementId) => {
     }
     dataEl.remove();
 
+    const pageContainer = document.getElementById('page') || document.getElementById('page-wrapper');
+
+    // Review & feedback page mode: student-only anti-copy/capture protection with zero DB logging or penalties.
+    if (config.reviewonly) {
+        await initReviewProtection(pageContainer);
+        return;
+    }
+
     const attemptId = Number(config.attemptid);
     const tabToken = getTabToken(attemptId);
-    const pageContainer = document.getElementById('page') || document.getElementById('page-wrapper');
 
     // Immediately blur questions on page load if fullscreen is required and not yet active (no visual flash).
     if (config.requirefullscreen && !document.fullscreenElement && pageContainer) {
@@ -365,10 +540,13 @@ export const init = async(configElementId) => {
         const msgKey = `minor_msg_${eventType}`;
         const context = {
             title: strMap.minor_notice_title,
+            hasbadge: true,
             nocountbadge: strMap.minor_nocount_badge,
             message: strMap[msgKey] || strMap.minor_msg_selection,
+            hasnocountnote: true,
             nocountnote: strMap.minor_nocount_note,
             oklabel: strMap.btn_understood,
+            blur: false,
         };
 
         try {

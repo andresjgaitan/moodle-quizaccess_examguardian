@@ -8,9 +8,9 @@
 
     @template quizaccess_examguardian/minor_notice
 
-    Brief semi-transparent dark overlay (no blur) for minor preventive events.
+    Brief semi-transparent dark overlay (optionally blurred on PrintScreen in review) for minor notices.
 }}
-<div class="quizaccess-examguardian-overlay"
+<div class="quizaccess-examguardian-overlay {{#blur}}quizaccess-examguardian-overlay-blur{{/blur}}"
      role="alertdialog"
      aria-modal="true"
      aria-labelledby="eg-minor-title"
@@ -18,11 +18,15 @@
     <div class="quizaccess-examguardian-dialog quizaccess-examguardian-dialog-minor">
         <div class="quizaccess-examguardian-dialog-header">
             <h2 id="eg-minor-title" class="h5 mb-0">{{title}}</h2>
+            {{#hasbadge}}
             <span class="badge text-bg-info text-dark">{{nocountbadge}}</span>
+            {{/hasbadge}}
         </div>
         <div class="quizaccess-examguardian-dialog-body">
-            <p class="mb-2">{{message}}</p>
+            <p class="{{#hasnocountnote}}mb-2{{/hasnocountnote}}{{^hasnocountnote}}mb-0{{/hasnocountnote}}">{{message}}</p>
+            {{#hasnocountnote}}
             <p class="small text-muted mb-0">{{nocountnote}}</p>
+            {{/hasnocountnote}}
         </div>
         <div class="quizaccess-examguardian-dialog-footer">
             <button type="button" class="btn btn-primary" data-action="eg-close-minor">{{oklabel}}</button>

@@ -19,9 +19,29 @@
 
 .quizaccess-examguardian-fullwidth-check .fitem > .felement,
 .quizaccess-examguardian-fullwidth-check .fitem > .col-md-9 {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: flex-start !important;
+    gap: 0.35rem;
     flex: 0 0 100%;
     max-width: 100%;
     padding-left: 0;
+}
+
+.quizaccess-examguardian-fullwidth-check .fitem > .felement > label,
+.quizaccess-examguardian-fullwidth-check .fitem > .felement > .form-check {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: normal;
+    margin-bottom: 0;
+}
+
+.quizaccess-examguardian-fullwidth-check .fitem > .felement > a.btn,
+.quizaccess-examguardian-fullwidth-check .fitem > .felement > span:has(a.btn),
+.quizaccess-examguardian-fullwidth-check .fitem > .felement > span:has(.icon) {
+    flex: 0 0 auto;
+    margin-top: 0.1rem;
+    margin-left: 0 !important;
 }
 
 .quizaccess-examguardian-grid2 {
@@ -54,10 +74,40 @@
 .quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .col-md-9,
 .quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .felement,
 .quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .col-md-9 {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: flex-start !important;
+    gap: 0.35rem;
     flex: 0 0 100%;
     max-width: 100%;
     padding-left: 0;
     padding-right: 0;
+}
+
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .felement > label,
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .felement > .form-check,
+.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .felement > label,
+.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .felement > .form-check {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: normal;
+    margin-bottom: 0;
+}
+
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .felement > a.btn,
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .felement > span:has(a.btn),
+.quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="advcheckbox"]) > .felement > span:has(.icon),
+.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .felement > a.btn,
+.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .felement > span:has(a.btn),
+.quizaccess-examguardian-grid2 .fitem:has(input[type="checkbox"]) > .felement > span:has(.icon) {
+    flex: 0 0 auto;
+    margin-top: 0.1rem;
+    margin-left: 0 !important;
+}
+
+/* Preserve paragraph line breaks inside ExamGuardian mode help popovers (safe, no HTML injection). */
+.quizaccess-examguardian-popover .popover-body {
+    white-space: pre-line;
 }
 
 .quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]),
@@ -195,10 +245,17 @@
     text-align: center;
 }
 
-/* --- Text selection deterrent on question stems (preserving answer inputs and drag-and-drop questions) --- */
+/* --- Text selection deterrent on question stems & review feedback (preserving answer inputs and drag-and-drop) --- */
 body.quizaccess-examguardian-noselect .que:not(.ddwtos):not(.ddimageortext):not(.ddmarker):not(.ordering) .qtext,
 body.quizaccess-examguardian-noselect .que:not(.ddwtos):not(.ddimageortext):not(.ddmarker):not(.ordering) .prompt,
-body.quizaccess-examguardian-noselect .que:not(.ddwtos):not(.ddimageortext):not(.ddmarker):not(.ordering) .ablock label {
+body.quizaccess-examguardian-noselect .que:not(.ddwtos):not(.ddimageortext):not(.ddmarker):not(.ordering) .ablock label,
+body.quizaccess-examguardian-noselect .que .outcome,
+body.quizaccess-examguardian-noselect .que .feedback,
+body.quizaccess-examguardian-noselect .que .generalfeedback,
+body.quizaccess-examguardian-noselect .que .specificfeedback,
+body.quizaccess-examguardian-noselect .que .rightanswer,
+body.quizaccess-examguardian-noselect .que .history,
+body.quizaccess-examguardian-noselect.path-mod-quiz.pagelayout-incourse .que .content {
     user-select: none;
     -webkit-user-select: none;
 }

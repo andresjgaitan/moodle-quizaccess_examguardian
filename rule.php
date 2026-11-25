@@ -218,10 +218,10 @@ class quizaccess_examguardian extends access_rule_base {
     }
 
     /**
-     * Initialise the active client monitor during in-progress student attempts (attempt.php ONLY).
+     * Initialise active client supervision during in-progress attempts (attempt.php) or
+     * lightweight copy/capture protection for students on the review & feedback page (review.php).
      *
-     * Never activates on summary.php, review.php, or startattempt.php.
-     * On teacher previews, shows a discreet non-blocking informational banner without restrictions.
+     * Never activates on summary.php or startattempt.php, and never blocks teachers/admins or previews.
      *
      * @param moodle_page $page
      * @return void
@@ -229,7 +229,11 @@ class quizaccess_examguardian extends access_rule_base {
     public function setup_attempt_page($page): void {
         global $USER;
 
-        if ($this->historicalonly || $page->pagetype !== 'mod-quiz-attempt') {
+        if ($this->historicalonly) {
+            return;
+        }
+
+        if ($page->pagetype !== 'mod-quiz-attempt' && $page->pagetype !== 'mod-quiz-review') {
             return;
         }
 
@@ -244,6 +248,35 @@ class quizaccess_examguardian extends access_rule_base {
             return;
         }
 
+        $context = $this->quizobj->get_context();
+
+        // Lightweight student-only anti-copy/capture protection on review.php (no fullscreen, focus, heartbeat, or DB logs).
+        if ($page->pagetype === 'mod-quiz-review') {
+            if ($attemptobj->is_preview() ||
+                (int) $attemptobj->get_userid() !== (int) $USER->id ||
+                has_capability('quizaccess/examguardian:viewreports', $context) ||
+                has_capability('mod/quiz:viewreports', $context)
+            ) {
+                return;
+            }
+
+            $page->add_body_class('quizaccess-examguardian-noprint');
+            $page->add_body_class('quizaccess-examguardian-noselect');
+
+            hook_callbacks::set_monitor_config([
+                'reviewonly' => true,
+                'attemptid' => $attemptid,
+                'quizid' => (int) $this->quiz->id,
+            ]);
+            $page->requires->js_call_amd(
+                'quizaccess_examguardian/monitor',
+                'init',
+                ['quizaccess-examguardian-monitor-data']
+            );
+            return;
+        }
+
+        // Teacher preview on attempt.php: show discreet non-blocking banner, no restrictions or logging.
         if ($attemptobj->is_preview()) {
             hook_callbacks::set_preview_notice(true);
             return;
@@ -262,7 +295,6 @@ class quizaccess_examguardian extends access_rule_base {
             $page->add_body_class('quizaccess-examguardian-noselect');
         }
 
-        $context = $this->quizobj->get_context();
         $logincidents = !empty($this->settings->logincidents);
         $activecount = $logincidents ? incident_manager::get_active_violation_count($attemptid) : 0;
         $graceused = $logincidents ? incident_manager::has_used_initial_grace($attemptid) : false;

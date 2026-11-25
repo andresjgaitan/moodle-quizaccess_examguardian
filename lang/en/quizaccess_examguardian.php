@@ -39,10 +39,10 @@ $string['admin_messages_bilingual_note'] = 'Leave any message blank to automatic
 
 // Quiz settings form: header, intro, master switch, and modes (teacher facing).
 $string['section_header'] = 'Anti-cheating detectors (ExamGuardian)';
-$string['section_intro'] = 'In this section you can enable supervision features that help prevent cheating during the exam, such as copying questions into an AI tool, switching tabs or windows, or printing the quiz.';
+$string['section_intro'] = 'In this section you can enable supervision features that make cheating harder during this exam, such as detecting attempts to copy question text into an AI tool, switching tabs or windows to look up information, printing the quiz, taking a screenshot, etc.';
 
 $string['enabled'] = 'Enable anti-cheating features in this quiz';
-$string['enabled_help'] = 'Turns on the pre-attempt rules screen, active browser detectors, and real-time student notices for this quiz.';
+$string['enabled_help'] = 'If you enable this option, the system will detect possible actions a student may perform to attempt to cheat during the exam.';
 
 $string['mode_intro'] = 'Configure which detection methods you want to enable for this quiz. Choose one of the three preset modes below, or adjust each option manually.';
 $string['mode_selector_label'] = 'Supervision mode';
@@ -51,23 +51,23 @@ $string['mode_custom'] = 'Customised';
 
 $string['mode_deterrent'] = 'Deterrent Mode';
 $string['mode_deterrent_short'] = 'Reminders only, no penalties';
-$string['mode_deterrent_help'] = 'Designed for formative quizzes and self-assessment. Shows pre-attempt rules and real-time reminders without counting violations or closing the attempt. Incident logging is disabled by default but can be enabled if desired.';
+$string['mode_deterrent_help'] = "This mode displays messages to the student when a cheating attempt is detected.\n\nSome advanced detectors are disabled.\n\nNo penalties are applied; it only displays messages.";
 
 $string['mode_balanced'] = 'Balanced Mode';
 $string['mode_balanced_short'] = 'Key detectors with margin';
-$string['mode_balanced_help'] = 'Recommended for midterms and continuous assessment. Requires fullscreen with guided multipage re-entry, applies a 5-second courtesy margin, gives a first notice without penalty, and tracks up to 5 notices without auto-submitting by default.';
+$string['mode_balanced_help'] = "This mode includes advanced detectors and settings that give the student a courtesy margin before any penalties apply.";
 
 $string['mode_strict'] = 'Strict Mode';
 $string['mode_strict_short'] = 'All detectors enabled';
-$string['mode_strict_help'] = 'Designed for summative exams. Requires fullscreen, applies a 3-second courtesy margin, and automatically submits the attempt preserving all saved answers (never forcing a 0 grade) once 3 active notices are reached.';
+$string['mode_strict_help'] = "All detectors are active.\n\nIf the student reaches the maximum limit of cheating attempts, the attempt ends automatically submitting all answered questions.";
 
 $string['overwrite_confirm_title'] = 'Replace customised settings?';
 $string['overwrite_confirm_body'] = 'You have manually adjusted one or more ExamGuardian options. Switching modes will overwrite those custom values with the selected mode preset. Do you want to continue?';
 $string['overwrite_confirm_yes'] = 'Apply mode';
 
-$string['logincidents'] = 'Save incident log';
-$string['logincidents_help'] = 'Saves a minimal record of each incident (date and time, event type, time away, and any optional student note) so you can review it later in the teacher dashboard. If disabled, notices still appear during the quiz, but nothing is saved in Moodle and no report will be available.';
-$string['warning_volatile_autoclose'] = 'Notice: "Save incident log" is currently disabled while auto-submit is enabled. Because no personal incident data is stored in the database, the warning counter works only within the current browser session and will not appear in the teacher report.';
+$string['logincidents'] = 'Save log of incidents committed by students during an attempt.';
+$string['logincidents_help'] = "Saves a minimal record of each incident (date and time, event type, time away, and any optional student note) so you can review it later in the teacher dashboard.\n\nIf disabled, notices still appear during the quiz, but nothing is saved in Moodle and no report will be available.";
+$string['warning_volatile_autoclose'] = 'Notice: Incident logging is currently disabled while auto-submit is enabled. Because no personal incident data is stored in the database, the warning counter works only within the current browser session and will not appear in the teacher report.';
 
 // Fine-tuning accordion group headings.
 $string['group_content_prevention'] = '1. Content protection';
@@ -77,76 +77,76 @@ $string['group_custom_messages'] = '4. Customisable messages';
 
 // Group 1 fields & help.
 $string['detectrightclick'] = 'Block right-click menu';
-$string['detectrightclick_help'] = 'Prevents opening the browser context menu during the exam. Shows a brief reminder without adding a violation.';
+$string['detectrightclick_help'] = "Prevents opening the browser context menu during the exam and shows a brief reminder.\n\nDoes not count as a major incident.";
 
-$string['detectselection'] = 'Prevent selecting or dragging questions';
-$string['detectselection_help'] = 'Blocks selecting and dragging question statements while preserving full editing in student answer boxes (essay/short answer) and Moodle interactive drag-and-drop questions. Never adds a violation.';
+$string['detectselection'] = 'Prevent selecting text or dragging content';
+$string['detectselection_help'] = "Prevents the student from selecting question text or dragging images or other content into another window.\n\nDoes not apply to open writing or drag-and-drop questions.\n\nDoes not count as a major incident.";
 
 $string['detectpaste'] = 'Prevent pasting text into open answers';
-$string['detectpaste_help'] = 'Blocks pasting external text into student answer fields and displays a brief reminder without counting as a violation.';
+$string['detectpaste_help'] = "Prevents pasting external text into student answer fields and displays a brief reminder.\n\nDoes not count as a major incident.";
 
 $string['detectcopycut'] = 'Detect copying or cutting (Ctrl+C / Ctrl+X)';
-$string['detectcopycut_help'] = 'Blocks copying or cutting question statements (Ctrl+C / Ctrl+X). Editing inside student answer fields remains allowed. Counts as a major notice outside Deterrent Mode.';
+$string['detectcopycut_help'] = "Prevents the student from copying or cutting question content.\n\nDoes not apply to text inside writing answer fields.\n\nCounts as a major incident.";
 
-$string['detectprint'] = 'Block printing and saving as PDF';
-$string['detectprint_help'] = 'Hides exam content in print view and detects Ctrl+P or browser print requests as a major notice.';
+$string['detectprint'] = 'Block printing or saving the page';
+$string['detectprint_help'] = "Hides exam content in print view and detects Ctrl+P or browser print/save requests.\n\nCounts as a major incident.";
 
 $string['detectprintscreen'] = 'Detect screenshots (PrintScreen)';
-$string['detectprintscreen_help'] = 'Immediately blurs exam questions and shows a warning modal when the PrintScreen key is pressed. Note: OS-level capture tools cannot be detected from a standard browser.';
+$string['detectprintscreen_help'] = "Immediately blurs exam questions and shows a warning modal when the PrintScreen key is pressed.\n\nNote: Operating system capture tools cannot be detected from a standard browser.\n\nThis option is recommended together with tab or window switch detection.\n\nCounts as a major incident.";
 
 $string['detectdevtools'] = 'Block code inspection tools';
-$string['detectdevtools_help'] = 'Blocks common inspection shortcuts (F12, Ctrl+Shift+I/J/C, Ctrl+U) and prints a polite academic integrity message inside the browser console.';
+$string['detectdevtools_help'] = "Blocks common browser inspection shortcuts (F12, Ctrl+Shift+I/J/C, Ctrl+U) and prints a polite academic integrity message inside the browser console.\n\nCounts as a major incident.";
 
 $string['detectoverlays'] = 'Detect floating extension panels (e.g. AI assistants)';
-$string['detectoverlays_help'] = 'Hides and flags large floating panels injected into the page by third-party browser extensions (such as AI assistants). Does not collect extension names or page dumps.';
+$string['detectoverlays_help'] = "Hides and flags large floating panels injected into the page by third-party browser extensions (such as AI assistants).\n\nDoes not collect extension names or page dumps.\n\nCounts as a major incident.";
 
 // Group 2 fields & help.
 $string['requirefullscreen'] = 'Require fullscreen during the exam';
-$string['requirefullscreen_help'] = 'Prompts the student to enter fullscreen upon opening the exam and maintain it during the attempt. Navigating between pages offers a neutral one-click re-entry prompt without penalty.';
+$string['requirefullscreen_help'] = "Prompts the student to enter fullscreen upon opening the exam and maintain it during the attempt.\n\nNavigating between pages offers a neutral one-click re-entry prompt without penalty.\n\nCounts as a major incident.";
 
 $string['detectfocus'] = 'Detect tab or window switching';
-$string['detectfocus_help'] = 'Detects when the student switches tabs or leaves the exam window for longer than the configured courtesy margin. Brief system notifications shorter than the margin are ignored.';
+$string['detectfocus_help'] = "Detects when the student switches tabs or leaves the exam window for longer than the configured courtesy margin.\n\nBrief system notifications shorter than the margin are ignored.\n\nCounts as a major incident.";
 
 $string['focusgrace'] = 'Courtesy margin (seconds)';
-$string['focusgrace_help'] = 'Seconds allowed before a brief loss of focus (such as an operating system notification) counts as an incident. Allowed range: 0 to 60 seconds.';
+$string['focusgrace_help'] = "Seconds allowed before a brief loss of focus (such as an operating system notification) counts as an incident.\n\nAllowed range: 0 to 60 seconds.";
 
 $string['detectinactivity'] = 'Detect prolonged inactivity';
-$string['detectinactivity_help'] = 'Shows a calm reminder if no keyboard, mouse, or scroll activity occurs for the configured time. Never adds a violation; recorded informatively if logging is enabled.';
+$string['detectinactivity_help'] = "Shows a calm reminder if no keyboard, mouse, or scroll activity occurs for the configured time.\n\nRecorded informatively if incident logging is enabled.\n\nDoes not count as a major incident.";
 
 $string['inactivityseconds'] = 'Inactivity time (seconds)';
-$string['inactivityseconds_help'] = 'Seconds without user interaction before showing the inactivity reminder. Default: 15 seconds (range: 5 to 300 seconds).';
+$string['inactivityseconds_help'] = "Seconds without user interaction before showing the inactivity reminder.\n\nDefault: 15 seconds (range: 5 to 300 seconds).";
 
 $string['detectsession'] = 'Prevent opening the exam in multiple tabs or devices at once';
-$string['detectsession_help'] = 'Verifies on the server that only one active browser tab or session is accessing the same attempt simultaneously. Requires incident logging to be enabled.';
+$string['detectsession_help'] = "Verifies on the server that only one active browser tab or session is accessing the same attempt simultaneously.\n\nRequires incident logging to be enabled.\n\nCounts as a major incident.";
 
 $string['heartbeatinterval'] = 'Periodic connection check (seconds)';
-$string['heartbeatinterval_help'] = 'Frequency of integrity connection checks sent to the server (range: 10 to 60 seconds). Prolonged disconnection logs a technical alert for the teacher without ever expelling the student.';
+$string['heartbeatinterval_help'] = "Frequency of integrity connection checks sent to the server (range: 10 to 60 seconds).\n\nProlonged disconnection logs a technical alert for the teacher without ever expelling the student.";
 
 // Group 3 fields & help.
 $string['initialgrace'] = 'First notice without penalty';
-$string['initialgrace_help'] = 'When enabled, the first major notice warns the student and is recorded as "Initial grace" without counting toward the warning limit. Subsequent major notices count normally.';
+$string['initialgrace_help'] = "When enabled, the first major notice warns the student and is recorded as \"Initial grace\" without counting toward the warning limit.\n\nSubsequent major notices count normally.";
 
 $string['maxwarnings'] = 'Maximum warnings allowed';
-$string['maxwarnings_help'] = 'Maximum number of active notices allowed per attempt (0 = unlimited). The counter belongs to each individual attempt and restarts at 0 on a new attempt.';
+$string['maxwarnings_help'] = "Maximum number of active notices allowed per attempt (0 = unlimited).\n\nThe counter belongs to each individual attempt and restarts at 0 on a new attempt.";
 
 $string['autoclose'] = 'Auto-submit exam when limit is reached';
-$string['autoclose_help'] = 'When enabled and active notices reach the maximum limit, the server automatically submits the attempt grading all saved answers and redirects to the review page according to Moodle quiz settings. It never forces a 0 grade.';
+$string['autoclose_help'] = "When enabled and active notices reach the maximum limit, the server automatically submits the attempt grading all saved answers and redirects to the review page according to Moodle quiz settings.\n\nIt never forces a 0 grade.";
 
 // Group 4 fields & help (5 editable messages).
 $string['preflightmessage'] = 'Pre-attempt screen message';
-$string['preflightmessage_help'] = 'Message shown before starting the attempt. Leave unchanged (or blank) to automatically display the default text in each student\'s language (English / Spanish). Supports Moodle Multi-lang filters.';
+$string['preflightmessage_help'] = "Message shown before starting the attempt.\n\nLeave unchanged (or blank) to automatically display the default text in each student's language (English / Spanish). Supports Moodle Multi-lang filters.";
 
 $string['modalmessage'] = 'Warning modal message';
-$string['modalmessage_help'] = 'Text displayed inside major incident modals. Leave unchanged (or blank) to automatically use the default message in each student\'s language.';
+$string['modalmessage_help'] = "Text displayed inside major incident modals.\n\nLeave unchanged (or blank) to automatically use the default message in each student's language.";
 
 $string['inactivitymessage'] = 'Inactivity reminder message';
-$string['inactivitymessage_help'] = 'Text displayed when prolonged inactivity is detected. Leave unchanged (or blank) to automatically use the default text in each student\'s language.';
+$string['inactivitymessage_help'] = "Text displayed when prolonged inactivity is detected.\n\nLeave unchanged (or blank) to automatically use the default text in each student's language.";
 
 $string['closedmessage'] = 'Message when warning limit is reached';
-$string['closedmessage_help'] = 'Text displayed when the maximum warning limit is reached and the attempt is submitted automatically. Leave unchanged (or blank) to automatically use the default text in each student\'s language.';
+$string['closedmessage_help'] = "Text displayed when the maximum warning limit is reached and the attempt is submitted automatically.\n\nLeave unchanged (or blank) to automatically use the default text in each student's language.";
 
 $string['consolemessage'] = 'Browser console message';
-$string['consolemessage_help'] = 'Polite academic integrity notice printed inside the browser developer console. Leave unchanged (or blank) to automatically use the default text in each student\'s language.';
+$string['consolemessage_help'] = "Polite academic integrity notice printed inside the browser developer console.\n\nLeave unchanged (or blank) to automatically use the default text in each student's language.";
 
 $string['technical_honesty_note'] = 'Technical note: Browser-based detections are indicative safeguards designed for modern desktop browsers (Chrome, Edge, Firefox, etc.). Support on mobile devices and tablets may be partial (for example, fullscreen mode is not supported on iPhone/iOS). They cannot detect external devices or operating system capture tools and do not replace invigilated environments or kiosk browsers such as Safe Exam Browser (SEB). This plugin does not record the screen, nor does it capture microphone audio or camera video.';
 $string['validation_range'] = 'Value must be between {$a->min} and {$a->max}.';
@@ -194,13 +194,14 @@ $string['noscript_warning'] = 'JavaScript is disabled or blocked in your browser
 $string['preview_mode_badge'] = 'Teacher preview mode: ExamGuardian restrictions and logging are bypassed during preview.';
 $string['preview_mode_notice'] = 'Teacher preview mode: ExamGuardian restrictions and incident logging are disabled for your role during preview. To test student blocks and modals, log in with a student account.';
 
-// Active attempt notices & modals (student-facing, strictly brand-free).
+// Active attempt & review notices and modals (student-facing, strictly brand-free).
 $string['minor_notice_title'] = 'Action restricted';
 $string['minor_nocount_badge'] = 'Reminder';
 $string['minor_nocount_note'] = 'This reminder does not deduct any opportunities.';
 $string['minor_msg_right_click'] = 'The right-click context menu is disabled during this assessment.';
 $string['minor_msg_selection'] = 'Selecting or dragging question text is disabled during this assessment.';
 $string['minor_msg_paste'] = 'Pasting external text into answer boxes is disabled during this assessment.';
+$string['review_copy_blocked'] = 'You cannot copy this information.';
 $string['btn_understood'] = 'Understood';
 
 $string['modal_title_warning'] = 'Supervision notice';
@@ -242,7 +243,7 @@ $string['justification_art9_note'] = 'Describe only the technical or environment
 $string['event_focus_loss'] = 'Tab switch / focus loss';
 $string['event_fullscreen_exit'] = 'Exited fullscreen mode';
 $string['event_copy_cut'] = 'Copy / Cut outside answer fields';
-$string['event_print'] = 'Print / Save as PDF attempt';
+$string['event_print'] = 'Print / Save page attempt';
 $string['event_printscreen'] = 'PrintScreen key detected';
 $string['event_devtools'] = 'Code inspection shortcut';
 $string['event_overlay'] = 'Floating external overlay detected';

@@ -250,4 +250,44 @@ final class incident_manager_test extends advanced_testcase {
         $this->assertEquals(0, $DB->count_records(settings_manager::TABLE_LOG, ['attemptid' => $attemptid]));
         $this->assertEquals(0, $DB->count_records(settings_manager::TABLE_STATE, ['attemptid' => $attemptid]));
     }
+
+    /**
+     * Test that review.php applies lightweight anti-copy body classes for students only, never for teachers.
+     */
+    public function test_review_page_protection_students_only(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/quiz/accessrule/examguardian/rule.php');
+
+        $this->resetAfterTest();
+
+        $fx = $this->create_attempt_fixture();
+        $attemptid = $fx['attemptobj']->get_attemptid();
+        $_GET['attempt'] = $attemptid;
+
+        // Finish the attempt first so it is reviewable.
+        $fx['attemptobj']->process_submit(1700000100, false, 1700000100, true);
+        $fx['attemptobj']->process_grade_submission(1700000100);
+
+        $quizobj = quiz_settings::create($fx['quiz']->id, $fx['student']->id);
+        $rule = \quizaccess_examguardian::make($quizobj, time(), false);
+        $this->assertNotNull($rule);
+
+        // Student reviewing their own attempt -> gets noprint + noselect body classes, zero DB writes.
+        $this->setUser($fx['student']);
+        $studentpage = new \moodle_page();
+        $studentpage->set_pagetype('mod-quiz-review');
+        $rule->setup_attempt_page($studentpage);
+        $this->assertStringContainsString('quizaccess-examguardian-noprint', $studentpage->bodyclasses);
+        $this->assertStringContainsString('quizaccess-examguardian-noselect', $studentpage->bodyclasses);
+
+        // Teacher reviewing student's attempt -> NOT restricted at all.
+        $this->setUser($fx['teacher']);
+        $teacherpage = new \moodle_page();
+        $teacherpage->set_pagetype('mod-quiz-review');
+        $rule->setup_attempt_page($teacherpage);
+        $this->assertStringNotContainsString('quizaccess-examguardian-noprint', $teacherpage->bodyclasses);
+        $this->assertStringNotContainsString('quizaccess-examguardian-noselect', $teacherpage->bodyclasses);
+
+        unset($_GET['attempt']);
+    }
 }

@@ -38,11 +38,11 @@ $string['admin_defaults_heading'] = 'Valores por defecto para nuevos cuestionari
 $string['admin_messages_bilingual_note'] = 'Deja cualquier mensaje vacío para utilizar automáticamente el texto predeterminado en el idioma activo del alumno (Inglés / Español).';
 
 // Formulario del cuestionario: cabecera, introducción, interruptor maestro y modos (docente).
-$string['section_header'] = 'Detectores antitrampas (ExamGuardian)';
-$string['section_intro'] = 'En este apartado puedes activar distintas funciones de supervisión que dificultan las trampas durante el examen, como copiar el texto a una IA, cambiar de pestaña o ventana, o imprimir el cuestionario.';
+$string['section_header'] = 'Detectores anti trampas (ExamGuardian)';
+$string['section_intro'] = 'En este apartado puedes activar distintas funciones de supervisión que dificultan las trampas durante la realización de este examen, como por ejemplo detectar si se intenta copiar el texto de la pregunta a una IA, cambiar de pestaña o ventana para buscar información, imprimir el cuestionario, sacar una captura de pantalla, etc.';
 
-$string['enabled'] = 'Activar funciones antitrampas en este cuestionario';
-$string['enabled_help'] = 'Activa la pantalla previa de normas, los detectores seleccionados durante el intento y los avisos en tiempo real para el alumnado.';
+$string['enabled'] = 'Activar funciones anti trampas en este cuestionario';
+$string['enabled_help'] = 'Si activas esta opción, el sistema detectará posibles acciones que un alumno puede realizar para intentar hacer trampas durante el examen.';
 
 $string['mode_intro'] = 'Las siguientes opciones te permiten configurar qué métodos de detección deseas activar. Puedes elegir uno de los tres modos predefinidos o ajustarlos manualmente.';
 $string['mode_selector_label'] = 'Modo de supervisión';
@@ -51,23 +51,23 @@ $string['mode_custom'] = 'Personalizado';
 
 $string['mode_deterrent'] = 'Modo Disuasorio';
 $string['mode_deterrent_short'] = 'Solo avisos, sin penalizaciones';
-$string['mode_deterrent_help'] = 'Pensado para autoevaluaciones y pruebas formativas. Muestra pantalla previa y avisos recordatorios sin sumar faltas ni cerrar el intento. El registro de incidencias viene desactivado por defecto, pero puede activarse si se desea.';
+$string['mode_deterrent_help'] = "Este modo mostrará mensajes al alumno cuando se detecte algún intento de hacer trampa.\n\nAlgunos detectores avanzados están desactivados.\n\nNo aplicará ninguna penalización, solo mostrará los mensajes.";
 
 $string['mode_balanced'] = 'Modo Equilibrado';
 $string['mode_balanced_short'] = 'Detectores principales con margen';
-$string['mode_balanced_help'] = 'Recomendado para parciales y evaluación continua. Exige pantalla completa con reentrada guiada entre páginas, aplica margen de cortesía de 5 segundos, primer aviso sin penalización y límite orientativo de 5 avisos sin entrega automática por defecto.';
+$string['mode_balanced_help'] = "Este modo incluye detectores avanzados y configuraciones que permiten al alumno tener cierto margen antes de aplicar penalizaciones.";
 
 $string['mode_strict'] = 'Modo Estricto';
 $string['mode_strict_short'] = 'Todos los detectores activados';
-$string['mode_strict_help'] = 'Pensado para exámenes sumativos. Exige pantalla completa, aplica margen de cortesía de 3 segundos y entrega automáticamente el intento conservando las respuestas guardadas (nunca asigna un 0 automático) al alcanzar 3 avisos activos.';
+$string['mode_strict_help'] = "Se aplican todas las detecciones.\n\nSi el alumno alcanza el límite de intentos de hacer trampa, el intento finaliza automáticamente entregando las preguntas contestadas.";
 
 $string['overwrite_confirm_title'] = '¿Sobrescribir ajustes personalizados?';
 $string['overwrite_confirm_body'] = 'Has modificado manualmente una o varias opciones de ExamGuardian. Cambiar de modo sobrescribirá esos ajustes personalizados con los valores del modo seleccionado. ¿Deseas continuar?';
 $string['overwrite_confirm_yes'] = 'Aplicar modo';
 
-$string['logincidents'] = 'Guardar registro de incidencias';
-$string['logincidents_help'] = 'Guarda un registro mínimo de cada incidencia (fecha y hora, tipo de evento, tiempo fuera y la breve nota opcional del alumno) para consultarlo después en el panel docente. Si se desactiva, los avisos seguirán mostrándose durante el examen, pero no se guardará ningún dato ni habrá informe disponible.';
-$string['warning_volatile_autoclose'] = 'Aviso: «Guardar registro de incidencias» está desactivado mientras la entrega automática está activada. Al no guardarse datos en la base de datos, el contador de avisos funcionará únicamente en la sesión actual del navegador y no aparecerá en el panel docente.';
+$string['logincidents'] = 'Guardar registro de incidencias cometidas por los alumnos durante un intento.';
+$string['logincidents_help'] = "Guarda un registro mínimo de cada incidencia (fecha y hora, tipo de evento, tiempo fuera y la breve nota opcional del alumno) para consultarlo después en el panel docente.\n\nSi se desactiva, los avisos seguirán mostrándose durante el examen, pero no se guardará ningún dato ni habrá informe disponible.";
+$string['warning_volatile_autoclose'] = 'Aviso: El registro de incidencias está desactivado mientras la entrega automática está activada. Al no guardarse datos en la base de datos, el contador de avisos funcionará únicamente en la sesión actual del navegador y no aparecerá en el panel docente.';
 
 // Cabeceras de acordeones de ajuste fino.
 $string['group_content_prevention'] = '1. Protección del contenido';
@@ -75,78 +75,78 @@ $string['group_environment_focus'] = '2. Entorno del examen y foco';
 $string['group_limits_consequences'] = '3. Límite de avisos y consecuencias';
 $string['group_custom_messages'] = '4. Mensajes personalizables';
 
-// Grupo 1: etiquetas amigables y ayudas.
+// Grupo 1: etiquetas amigables y ayudas con saltos de línea y frase final unificada.
 $string['detectrightclick'] = 'Bloquear clic derecho';
-$string['detectrightclick_help'] = 'Impide abrir el menú contextual con el botón derecho durante el examen. Muestra un aviso breve sin descontar oportunidades.';
+$string['detectrightclick_help'] = "Impide abrir el menú contextual con el botón derecho durante el examen y muestra un aviso breve.\n\nNo se contabiliza como incidencia grave.";
 
-$string['detectselection'] = 'Impedir seleccionar o arrastrar enunciados';
-$string['detectselection_help'] = 'Bloquea la selección y el arrastre sobre los enunciados respetando la escritura normal en cajas de respuesta (ensayo/respuesta corta) y las preguntas interactivas de arrastrar y soltar de Moodle. Nunca suma falta.';
+$string['detectselection'] = 'Impedir seleccionar texto o arrastrar contenido';
+$string['detectselection_help'] = "Impide que el alumno seleccione el texto de las preguntas, así como arrastrar imágenes u otro contenido a otra ventana.\n\nNo aplica a preguntas de escritura o de arrastrar.\n\nNo se contabiliza como incidencia grave.";
 
 $string['detectpaste'] = 'Impedir pegar texto en respuestas abiertas';
-$string['detectpaste_help'] = 'Bloquea la acción de pegar texto externo dentro de las cajas de respuesta del alumno mostrando un aviso breve sin contabilizar falta.';
+$string['detectpaste_help'] = "Impide pegar texto externo dentro de las cajas de respuesta del alumno mostrando un aviso breve.\n\nNo se contabiliza como incidencia grave.";
 
 $string['detectcopycut'] = 'Detectar copiar o cortar (Ctrl+C / Ctrl+X)';
-$string['detectcopycut_help'] = 'Bloquea copiar o cortar enunciados del examen (Ctrl+C / Ctrl+X), permitiendo editar con normalidad dentro de las cajas de respuesta del alumno. Cuenta como aviso grave fuera del Modo Disuasorio.';
+$string['detectcopycut_help'] = "Impide que el alumno pueda copiar o cortar contenido de la pregunta.\n\nNo aplica a texto de preguntas con campos de escritura.\n\nSe contabiliza como incidencia grave.";
 
-$string['detectprint'] = 'Bloquear impresión y guardado en PDF';
-$string['detectprint_help'] = 'Oculta el contenido del examen en vista de impresión y detecta Ctrl+P o la orden de impresión del navegador como aviso grave.';
+$string['detectprint'] = 'Bloquear impresión o guardar la página';
+$string['detectprint_help'] = "Oculta el contenido del examen en vista de impresión y detecta Ctrl+P o los intentos de imprimir o guardar la página.\n\nSe contabiliza como incidencia grave.";
 
 $string['detectprintscreen'] = 'Detectar capturas de pantalla (PrintScreen)';
-$string['detectprintscreen_help'] = 'Difumina al instante el contenido del examen y muestra un aviso modal cuando el navegador detecta la tecla PrintScreen. Nota: las herramientas de captura del sistema operativo no pueden detectarse desde un navegador estándar.';
+$string['detectprintscreen_help'] = "Difumina al instante el contenido del examen y muestra un aviso modal cuando el navegador detecta la tecla PrintScreen.\n\nNota: Las herramientas de captura del sistema operativo no pueden detectarse desde un navegador estándar.\n\nSe recomienda esta opción junto con la opción de detectar cambio de pestaña o ventana.\n\nSe contabiliza como incidencia grave.";
 
 $string['detectdevtools'] = 'Bloquear herramientas de inspección del código';
-$string['detectdevtools_help'] = 'Bloquea los atajos habituales de inspección (F12, Ctrl+Shift+I/J/C, Ctrl+U) e imprime un aviso respetuoso de integridad académica en la consola del navegador.';
+$string['detectdevtools_help'] = "Bloquea los atajos habituales de inspección (F12, Ctrl+Shift+I/J/C, Ctrl+U) e imprime un aviso respetuoso de integridad académica en la consola del navegador.\n\nSe contabiliza como incidencia grave.";
 
 $string['detectoverlays'] = 'Detectar paneles flotantes de extensiones (p. ej., asistentes de IA)';
-$string['detectoverlays_help'] = 'Oculta y avisa ante paneles flotantes grandes inyectados en la página por extensiones externas (como asistentes de IA). No recopila nombres de extensiones ni volcados de la página.';
+$string['detectoverlays_help'] = "Oculta y avisa ante paneles flotantes grandes inyectados en la página por extensiones externas (como asistentes de IA).\n\nNo recopila nombres de extensiones ni volcados de la página.\n\nSe contabiliza como incidencia grave.";
 
-// Grupo 2: etiquetas amigables y ayudas.
+// Grupo 2: etiquetas amigables y ayudas con saltos de línea.
 $string['requirefullscreen'] = 'Exigir pantalla completa durante el examen';
-$string['requirefullscreen_help'] = 'Solicita al alumno activar pantalla completa al entrar al examen y mantenerla durante el intento. Al cambiar de página en un cuestionario multipágina se ofrece una reentrada guiada en un clic sin penalización.';
+$string['requirefullscreen_help'] = "Solicita al alumno activar pantalla completa al entrar al examen y mantenerla durante el intento.\n\nAl cambiar de página en un cuestionario multipágina se ofrece una reentrada guiada en un clic sin penalización.\n\nSe contabiliza como incidencia grave.";
 
 $string['detectfocus'] = 'Detectar cambio de pestaña o ventana';
-$string['detectfocus_help'] = 'Detecta cuando el alumno cambia de pestaña o sale de la ventana del examen durante más segundos que el margen de cortesía. Las notificaciones fugaces del sistema por debajo del margen se ignoran.';
+$string['detectfocus_help'] = "Detecta cuando el alumno cambia de pestaña o sale de la ventana del examen durante más segundos que el margen de cortesía.\n\nLas notificaciones fugaces del sistema por debajo del margen se ignoran.\n\nSe contabiliza como incidencia grave.";
 
 $string['focusgrace'] = 'Margen de cortesía (segundos)';
-$string['focusgrace_help'] = 'Segundos permitidos antes de que una pérdida breve de foco (como una notificación del sistema operativo) cuente como incidencia. Rango permitido: 0 a 60 segundos.';
+$string['focusgrace_help'] = "Segundos permitidos antes de que una pérdida breve de foco (como una notificación del sistema operativo) cuente como incidencia.\n\nRango permitido: 0 a 60 segundos.";
 
 $string['detectinactivity'] = 'Detectar inactividad prolongada';
-$string['detectinactivity_help'] = 'Muestra un aviso calmado si no hay interacción de teclado, ratón o desplazamiento durante el tiempo configurado. Nunca suma falta; se registra como informativo si el registro está activo.';
+$string['detectinactivity_help'] = "Muestra un aviso calmado si no hay interacción de teclado, ratón o desplazamiento durante el tiempo configurado.\n\nSe registra como informativo si el registro de incidencias está activado.\n\nNo se contabiliza como incidencia grave.";
 
 $string['inactivityseconds'] = 'Tiempo de inactividad (segundos)';
-$string['inactivityseconds_help'] = 'Segundos sin interacción antes de mostrar el aviso de inactividad. Valor por defecto: 15 segundos (rango: 5 a 300 segundos).';
+$string['inactivityseconds_help'] = "Segundos sin interacción antes de mostrar el aviso de inactividad.\n\nValor por defecto: 15 segundos (rango: 5 a 300 segundos).";
 
 $string['detectsession'] = 'Impedir abrir el examen en varias pestañas o dispositivos a la vez';
-$string['detectsession_help'] = 'Verifica en el servidor que solo haya una pestaña o sesión activa abierta sobre el mismo intento simultáneamente. Requiere que el registro de incidencias esté activado.';
+$string['detectsession_help'] = "Verifica en el servidor que solo haya una pestaña o sesión activa abierta sobre el mismo intento simultáneamente.\n\nRequiere que el registro de incidencias esté activado.\n\nSe contabiliza como incidencia grave.";
 
 $string['heartbeatinterval'] = 'Comprobación periódica de conexión (segundos)';
-$string['heartbeatinterval_help'] = 'Frecuencia con la que se comprueba la conexión con el servidor (rango: 10 a 60 segundos). Un corte prolongado genera una alerta técnica para el docente sin expulsar nunca al alumno.';
+$string['heartbeatinterval_help'] = "Frecuencia con la que se comprueba la conexión con el servidor (rango: 10 a 60 segundos).\n\nUn corte prolongado genera una alerta técnica para el docente sin expulsar nunca al alumno.";
 
-// Grupo 3: etiquetas amigables y ayudas.
+// Grupo 3: etiquetas amigables y ayudas con saltos de línea.
 $string['initialgrace'] = 'Primer aviso sin penalización';
-$string['initialgrace_help'] = 'Cuando está activo, el primer aviso grave informa al alumno y queda registrado como «Gracia inicial» sin contar para el límite de avisos. A partir del segundo aviso grave cuenta con normalidad.';
+$string['initialgrace_help'] = "Cuando está activo, el primer aviso grave informa al alumno y queda registrado como «Gracia inicial» sin contar para el límite de avisos.\n\nA partir del segundo aviso grave cuenta con normalidad.";
 
 $string['maxwarnings'] = 'Máximo de avisos permitidos';
-$string['maxwarnings_help'] = 'Número máximo de avisos activos permitidos por intento (0 = sin límite). El contador es independiente para cada intento y arranca en 0 en un nuevo intento.';
+$string['maxwarnings_help'] = "Número máximo de avisos activos permitidos por intento (0 = sin límite).\n\nEl contador es independiente para cada intento y arranca en 0 en un nuevo intento.";
 
 $string['autoclose'] = 'Entregar el examen automáticamente al alcanzar el límite';
-$string['autoclose_help'] = 'Cuando está activo y los avisos alcanzan el límite máximo, el servidor entrega el intento calificando las respuestas guardadas y redirige a la revisión según la configuración de Moodle. Nunca fuerza calificación 0.';
+$string['autoclose_help'] = "Cuando está activo y los avisos alcanzan el límite máximo, el servidor entrega el intento calificando las respuestas guardadas y redirige a la revisión según la configuración de Moodle.\n\nNunca fuerza calificación 0.";
 
 // Grupo 4: 5 mensajes personalizables.
 $string['preflightmessage'] = 'Mensaje de la pantalla previa';
-$string['preflightmessage_help'] = 'Texto mostrado antes de iniciar el intento. Si lo dejas sin cambios (o vacío), se mostrará automáticamente el texto predeterminado en el idioma de cada alumno (Inglés / Español). Compatible con filtros Multi-idioma de Moodle.';
+$string['preflightmessage_help'] = "Texto mostrado antes de iniciar el intento.\n\nSi lo dejas sin cambios (o vacío), se mostrará automáticamente el texto predeterminado en el idioma de cada alumno (Inglés / Español). Compatible con filtros Multi-idioma de Moodle.";
 
 $string['modalmessage'] = 'Mensaje del modal de aviso';
-$string['modalmessage_help'] = 'Texto mostrado en los modales de avisos graves. Si lo dejas sin cambios (o vacío), se usará automáticamente el mensaje predeterminado en el idioma de cada alumno.';
+$string['modalmessage_help'] = "Texto mostrado en los modales de avisos graves.\n\nSi lo dejas sin cambios (o vacío), se usará automáticamente el mensaje predeterminado en el idioma de cada alumno.";
 
 $string['inactivitymessage'] = 'Mensaje de aviso por inactividad';
-$string['inactivitymessage_help'] = 'Texto mostrado cuando se detecta inactividad prolongada. Si lo dejas sin cambios (o vacío), se usará automáticamente el texto predeterminado en el idioma de cada alumno.';
+$string['inactivitymessage_help'] = "Texto mostrado cuando se detecta inactividad prolongada.\n\nSi lo dejas sin cambios (o vacío), se usará automáticamente el texto predeterminado en el idioma de cada alumno.";
 
 $string['closedmessage'] = 'Mensaje al agotar el límite de avisos';
-$string['closedmessage_help'] = 'Texto mostrado cuando se alcanza el máximo de avisos y el intento se entrega automáticamente. Si lo dejas sin cambios (o vacío), se usará automáticamente el texto predeterminado en el idioma de cada alumno.';
+$string['closedmessage_help'] = "Texto mostrado cuando se alcanza el máximo de avisos y el intento se entrega automáticamente.\n\nSi lo dejas sin cambios (o vacío), se usará automáticamente el texto predeterminado en el idioma de cada alumno.";
 
 $string['consolemessage'] = 'Mensaje en la consola del navegador';
-$string['consolemessage_help'] = 'Aviso respetuoso de integridad académica impreso en la consola de herramientas de desarrollo. Si lo dejas sin cambios (o vacío), se usará automáticamente el texto predeterminado en el idioma de cada alumno.';
+$string['consolemessage_help'] = "Aviso respetuoso de integridad académica impreso en la consola de herramientas de desarrollo.\n\nSi lo dejas sin cambios (o vacío), se usará automáticamente el texto predeterminado en el idioma de cada alumno.";
 
 $string['technical_honesty_note'] = 'Nota técnica: Las detecciones en navegador son medidas orientativas diseñadas para navegadores de escritorio modernos (Chrome, Edge, Firefox, etc.). En teléfonos móviles y tabletas el funcionamiento puede ser parcial (por ejemplo, la pantalla completa no está soportada en iPhone/iOS). No detectan dispositivos externos ni herramientas de captura del sistema operativo y no sustituyen a un entorno supervisado ni a navegadores de quiosco como Safe Exam Browser (SEB). Este plugin no graba la pantalla ni captura audio del micrófono ni vídeo de la cámara del usuario.';
 $string['validation_range'] = 'El valor debe estar comprendido entre {$a->min} y {$a->max}.';
@@ -162,7 +162,7 @@ $string['rule_summary_fullscreen'] = 'Al entrar al examen se te pedirá activar 
 $string['rule_summary_focus'] = 'Permanecer en la pestaña y ventana del examen (margen de cortesía de {$a} s para notificaciones breves).';
 $string['rule_summary_content'] = 'No copiar, cortar, abrir menú contextual ni arrastrar enunciados (las cajas de respuesta y preguntas de arrastrar y soltar funcionan con normalidad).';
 $string['rule_summary_paste'] = 'No pegar texto externo en campos de respuesta abierta.';
-$string['rule_summary_print_capture'] = 'Impresión, guardado en PDF y tecla de captura de pantalla restringidos.';
+$string['rule_summary_print_capture'] = 'Impresión, guardado de la página y tecla de captura de pantalla restringidos.';
 $string['rule_summary_devtools'] = 'Herramientas de inspección del código y sus atajos restringidos.';
 $string['rule_summary_overlays'] = 'Paneles flotantes inyectados por extensiones externas restringidos.';
 $string['rule_summary_inactivity'] = 'Aviso informativo si se superan {$a} s de inactividad (no suma falta).';
@@ -194,13 +194,14 @@ $string['noscript_warning'] = 'JavaScript está desactivado o bloqueado en tu na
 $string['preview_mode_badge'] = 'Modo vista previa docente: las restricciones y el registro de ExamGuardian quedan desactivados durante la vista previa.';
 $string['preview_mode_notice'] = 'Modo vista previa docente: las restricciones y el registro de incidencias de ExamGuardian están desactivados para tu rol durante la vista previa. Para probar los bloqueos y modales, accede con un usuario estudiante.';
 
-// Avisos y modales durante el intento (vista alumno, 100 % sin marca).
+// Avisos y modales durante el intento y revisión (vista alumno, 100 % sin marca).
 $string['minor_notice_title'] = 'Acción no permitida';
 $string['minor_nocount_badge'] = 'Aviso';
 $string['minor_nocount_note'] = 'Este aviso no descuenta oportunidades.';
 $string['minor_msg_right_click'] = 'El menú contextual con clic derecho está desactivado durante esta evaluación.';
 $string['minor_msg_selection'] = 'La selección o arrastre de enunciados está desactivada durante esta evaluación.';
 $string['minor_msg_paste'] = 'Pegar texto externo en las cajas de respuesta está desactivado durante esta evaluación.';
+$string['review_copy_blocked'] = 'No puedes copiar esta información.';
 $string['btn_understood'] = 'Entendido';
 
 $string['modal_title_warning'] = 'Aviso de supervisión';
@@ -242,7 +243,7 @@ $string['justification_art9_note'] = 'Describe únicamente el motivo técnico o 
 $string['event_focus_loss'] = 'Cambio de pestaña / pérdida de foco';
 $string['event_fullscreen_exit'] = 'Salida de pantalla completa';
 $string['event_copy_cut'] = 'Copiar / Cortar fuera de respuestas';
-$string['event_print'] = 'Intento de impresión / guardar PDF';
+$string['event_print'] = 'Intento de impresión o guardado de página';
 $string['event_printscreen'] = 'Tecla PrintScreen detectada';
 $string['event_devtools'] = 'Atajo de inspección del código';
 $string['event_overlay'] = 'Panel flotante externo detectado';
