@@ -95,8 +95,8 @@ $string['detectcopycut_help'] = "Impide que el alumno pueda copiar o cortar cont
 $string['detectprint'] = 'Bloquear impresión o guardar la página';
 $string['detectprint_help'] = "Oculta el contenido del examen en vista de impresión y detecta Ctrl+P o los intentos de imprimir o guardar la página.\n\nIncumplir esto se contabiliza como incidencia grave.";
 
-$string['detectprintscreen'] = 'Detectar capturas de pantalla (PrintScreen)';
-$string['detectprintscreen_help'] = "Difumina al instante el contenido del examen y muestra un aviso modal cuando el navegador detecta la tecla PrintScreen.\n\nNota: Las herramientas de captura del sistema operativo no pueden detectarse desde un navegador estándar.\n\nSe recomienda esta opción junto con la opción de detectar cambio de pestaña o ventana.\n\nIncumplir esto se contabiliza como incidencia grave.";
+$string['detectprintscreen'] = 'Detectar capturas de pantalla (tecla Impr Pant)';
+$string['detectprintscreen_help'] = "Difumina al instante el contenido del examen y muestra un aviso modal cuando el navegador detecta la tecla Impr Pant.\n\nNota: Las herramientas de captura del sistema operativo no pueden detectarse desde un navegador estándar.\n\nSe recomienda esta opción junto con la opción de detectar cambio de pestaña o ventana.\n\nIncumplir esto se contabiliza como incidencia grave.";
 
 $string['detectdevtools'] = 'Bloquear herramientas de inspección del código';
 $string['detectdevtools_help'] = "Bloquea los atajos habituales de inspección (F12, Ctrl+Shift+I/J/C, Ctrl+U) e imprime un aviso respetuoso de integridad académica en la consola del navegador.\n\nIncumplir esto se contabiliza como incidencia grave.";
@@ -246,7 +246,7 @@ $string['btn_submit_and_return'] = 'Enviar justificación y volver al test';
 $string['justification_link'] = '¿Consideras que esto es un error?';
 $string['justification_label'] = 'Nota breve opcional para tu docente';
 $string['justification_placeholder'] = 'Describe brevemente el motivo técnico o del entorno (p. ej., notificación del sistema)...';
-$string['justification_timer_note'] = 'El temporizador del examen sigue corriendo mientras escribes. Puedes volver al test ahora y comentarlo con tu docente después si lo prefieres.';
+$string['justification_timer_note'] = 'Si el examen tiene un temporizador, el tiempo seguirá corriendo mientras escribes. Puedes volver al examen ahora y comentarlo con tu docente después si lo prefieres.';
 $string['justification_art9_note'] = 'Describe únicamente el motivo técnico o del entorno. No incluyas datos médicos, de salud ni información personal sensible; utiliza los canales oficiales del centro si lo necesitas.';
 
 // Tipos de eventos y estados.
@@ -254,7 +254,7 @@ $string['event_focus_loss'] = 'Cambio de pestaña / pérdida de foco';
 $string['event_fullscreen_exit'] = 'Salida de pantalla completa';
 $string['event_copy_cut'] = 'Copiar / Cortar fuera de respuestas';
 $string['event_print'] = 'Intento de impresión o guardado de página';
-$string['event_printscreen'] = 'Tecla PrintScreen detectada';
+$string['event_printscreen'] = 'Tecla Impr Pant detectada';
 $string['event_devtools'] = 'Atajo de inspección del código';
 $string['event_overlay'] = 'Panel flotante externo detectado';
 $string['event_duplicate_session'] = 'Sesión duplicada simultánea';

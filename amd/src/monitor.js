@@ -113,7 +113,7 @@ const printConsoleMessage = (title, message) => {
     console.log(
         `%c${title}%c\n${message}`,
         'color:#fff;background:#0f6cbf;font-size:16px;font-weight:bold;padding:4px 10px;border-radius:4px;',
-        'color:#212529;font-size:13px;line-height:1.5;padding-top:4px;'
+        'font-size:13px;line-height:1.5;padding-top:4px;'
     );
 };
 
@@ -619,8 +619,6 @@ export const init = async(configElementId) => {
             badgeclass: opts.badgeClass || 'text-bg-warning text-dark',
             eventdescription: opts.eventDescription || '',
             bodytext: opts.bodyText || '',
-            hasrulesline: Boolean(opts.showRulesLine && config.rulesline),
-            rulesline: config.rulesline || '',
             allowjustification: allowJustification,
             justificationlink: strMap.justification_link,
             justificationlabel: strMap.justification_label,
@@ -759,7 +757,6 @@ export const init = async(configElementId) => {
                     bodyText: strMap.modal_body_network,
                     primaryLabel: strMap.btn_return_test,
                     allowJustification: false,
-                    showRulesLine: false,
                     onPrimary: closeOverlay,
                 });
             }
@@ -880,7 +877,6 @@ export const init = async(configElementId) => {
                     primaryLabel: strMap.btn_continue_review,
                     allowJustification: true,
                     logId,
-                    showRulesLine: false,
                     onPrimary: () => {
                         window.location.href = state.reviewUrl || window.location.href;
                     },
@@ -893,13 +889,12 @@ export const init = async(configElementId) => {
                     modalKind: 'major',
                     title: strMap.modal_title_deterrent,
                     badgeText: strMap.modal_badge_deterrent,
-                    badgeClass: 'text-bg-info text-dark',
+                    badgeClass: 'text-bg-info text-white',
                     eventDescription: eventLabel,
                     bodyText: config.messages.modal || strMap.modal_body_deterrent,
                     primaryLabel: strMap.btn_return_test,
                     allowJustification: true,
                     logId,
-                    showRulesLine: true,
                     onPrimary: returnToTestAction,
                 });
                 return;
@@ -916,7 +911,6 @@ export const init = async(configElementId) => {
                     primaryLabel: strMap.btn_return_test,
                     allowJustification: true,
                     logId,
-                    showRulesLine: true,
                     onPrimary: returnToTestAction,
                 });
                 return;
@@ -952,7 +946,6 @@ export const init = async(configElementId) => {
                 primaryLabel: strMap.btn_return_test,
                 allowJustification: true,
                 logId,
-                showRulesLine: true,
                 onPrimary: returnToTestAction,
             });
         } finally {
@@ -980,6 +973,14 @@ export const init = async(configElementId) => {
      */
     const markInternalNavigation = () => {
         state.isInternalNav = true;
+        if (state.focusTimer) {
+            window.clearTimeout(state.focusTimer);
+            state.focusTimer = null;
+        }
+        state.focusLostAt = null;
+        if (!state.overlayOpen && !state.triggerInFlight) {
+            setPageOverlayState(false, false);
+        }
         try {
             window.sessionStorage.setItem('examguardian_nav_ts', String(Date.now()));
         } catch (e) {
@@ -1137,35 +1138,41 @@ export const init = async(configElementId) => {
                 return;
             }
             state.focusLostAt = Date.now();
+            // Immediately blur exam content as soon as window/tab loses focus.
+            setPageOverlayState(true, true);
+
             if (state.focusTimer) {
                 window.clearTimeout(state.focusTimer);
             }
-            // Pre-blur after grace expires if student is still away.
+            // Trigger incident & modal immediately once courtesy grace expires (without waiting for focus return).
             state.focusTimer = window.setTimeout(() => {
                 if (state.focusLostAt !== null && !state.isInternalNav && !isBlockingModalActive()) {
-                    setPageOverlayState(true, true);
+                    const elapsedMs = Date.now() - state.focusLostAt;
+                    state.focusLostAt = null;
+                    state.focusTimer = null;
+                    triggerMajorEvent('focus_loss', Math.max(1, Math.ceil(elapsedMs / 1000)));
+                } else {
+                    state.focusTimer = null;
                 }
-            }, graceMs + 100);
+            }, graceMs);
         };
 
         const handleFocusReturn = () => {
+            // If focus returned BEFORE graceMs elapsed, cancel timer and unblur cleanly with zero incident.
             if (state.focusTimer) {
                 window.clearTimeout(state.focusTimer);
                 state.focusTimer = null;
+                state.focusLostAt = null;
+                if (!state.overlayOpen && !state.triggerInFlight) {
+                    setPageOverlayState(false, false);
+                }
+                return;
             }
+            // If focusTimer already fired, modal is already displayed (state.focusLostAt === null): do nothing.
             if (state.focusLostAt === null) {
                 return;
             }
-            const elapsedMs = Date.now() - state.focusLostAt;
             state.focusLostAt = null;
-
-            if (isBlockingModalActive() || state.isInternalNav || (Date.now() - state.modalClosedAt) < 1200) {
-                return;
-            }
-            if (elapsedMs > graceMs) {
-                const secondsAway = Math.max(1, Math.ceil(elapsedMs / 1000));
-                triggerMajorEvent('focus_loss', secondsAway);
-            }
         };
 
         document.addEventListener('visibilitychange', () => {
@@ -1200,7 +1207,6 @@ export const init = async(configElementId) => {
                 bodyText: strMap.modal_body_reentry,
                 primaryLabel: strMap.btn_enter_fullscreen_continue,
                 allowJustification: false,
-                showRulesLine: false,
                 onPrimary: returnToTestAction,
             });
         }
@@ -1235,12 +1241,11 @@ export const init = async(configElementId) => {
                     modalKind: 'inactivity',
                     title: strMap.modal_title_inactivity,
                     badgeText: strMap.modal_badge_inactivity,
-                    badgeClass: 'text-bg-info text-dark',
+                    badgeClass: 'text-bg-info text-white',
                     eventDescription: strMap.event_inactivity,
                     bodyText: (config.messages && config.messages.inactivity) || '',
                     primaryLabel: strMap.btn_return_test,
                     allowJustification: false,
-                    showRulesLine: false,
                     onPrimary: returnToTestAction,
                 });
             }
@@ -1309,7 +1314,6 @@ export const init = async(configElementId) => {
                     bodyText: (config.messages && config.messages.closed) || strMap.modal_body_closed,
                     primaryLabel: strMap.btn_continue_review,
                     allowJustification: false,
-                    showRulesLine: false,
                     onPrimary: () => {
                         window.location.href = resp.reviewurl || state.reviewUrl || window.location.href;
                     },
@@ -1328,7 +1332,6 @@ export const init = async(configElementId) => {
                     primaryLabel: strMap.btn_return_test,
                     allowJustification: true,
                     logId: resp.logid || 0,
-                    showRulesLine: true,
                     onPrimary: returnToTestAction,
                 });
             }

@@ -411,6 +411,12 @@ body.quizaccess-examguardian-noselect .sortablelist {
     text-decoration: underline;
 }
 
+/* Defensive high-contrast white text on Bootstrap info badges inside ExamGuardian overlays & report. */
+.quizaccess-examguardian-overlay .badge.text-bg-info,
+.quizaccess-examguardian-report .badge.text-bg-info {
+    color: #fff !important;
+}
+
 /* --- Anti-print protection during supervised attempts (student-facing, neutral text) --- */
 @media print {
     body.quizaccess-examguardian-noprint #page,

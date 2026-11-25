@@ -807,7 +807,7 @@ class incident_manager {
             $row['levelbadgeclass'] = match ($level) {
                 'danger' => 'text-bg-danger',
                 'warning' => 'text-bg-warning text-dark',
-                default => 'text-bg-info text-dark',
+                default => 'text-bg-info text-white',
             };
             $row['levellabel'] = match ($level) {
                 'danger' => get_string('level_limit_reached', 'quizaccess_examguardian'),

@@ -246,7 +246,7 @@ $string['btn_submit_and_return'] = 'Send note and return to test';
 $string['justification_link'] = 'Do you think this was an error?';
 $string['justification_label'] = 'Optional brief note for your teacher';
 $string['justification_placeholder'] = 'Briefly describe the technical or environment reason (e.g. system notification)...';
-$string['justification_timer_note'] = 'The quiz timer keeps running while you write. You may return to the test now and speak with your teacher afterwards.';
+$string['justification_timer_note'] = 'If the exam has a timer, time will continue running while you write. You can return to the exam now and discuss it with your teacher later if you prefer.';
 $string['justification_art9_note'] = 'Describe only the technical or environmental reason. Do not include medical, health, or sensitive personal data; use official institutional channels if needed.';
 
 // Event labels & statuses.

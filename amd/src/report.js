@@ -41,7 +41,7 @@ const badgeClassesForLevel = (level) => {
     if (level === 'warning') {
         return 'badge text-bg-warning text-dark';
     }
-    return 'badge text-bg-info text-dark';
+    return 'badge text-bg-info text-white';
 };
 
 /**

@@ -299,9 +299,6 @@ class quizaccess_examguardian extends access_rule_base {
         $activecount = $logincidents ? incident_manager::get_active_violation_count($attemptid) : 0;
         $graceused = $logincidents ? incident_manager::has_used_initial_grace($attemptid) : false;
 
-        $rulesummary = settings_manager::build_active_rules_summary($this->settings);
-        $rulesline = implode(' · ', array_slice($rulesummary, 0, 4));
-
         $config = [
             'attemptid' => $attemptid,
             'quizid' => (int) $this->quiz->id,
@@ -330,7 +327,6 @@ class quizaccess_examguardian extends access_rule_base {
             'activecount' => $activecount,
             'graceused' => $graceused,
             'reviewurl' => $attemptobj->review_url()->out(false),
-            'rulesline' => $rulesline,
             'messages' => [
                 'modal' => settings_manager::resolve_message(
                     $this->settings,
