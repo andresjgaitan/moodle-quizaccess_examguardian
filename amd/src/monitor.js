@@ -103,6 +103,24 @@ const isDragAndDropQuestionTarget = (target) => {
 };
 
 /**
+ * Determine whether a target belongs to an interactive UI control (links, buttons, flags, quiz nav, overlays)
+ * that should never trigger false text-selection or drag notices on a click or tiny pointer jitter.
+ *
+ * @param {EventTarget|null} target DOM element.
+ * @returns {boolean}
+ */
+const isInteractiveControlTarget = (target) => {
+    if (!target || !(target instanceof Element)) {
+        return false;
+    }
+    return Boolean(target.closest(
+        'a, button, input, label, select, textarea, .questionflag, ' +
+        '[role="button"], [role="link"], .qnbutton, .mod_quiz-next-nav, .mod_quiz-prev-nav, ' +
+        '[data-region="eg-major-overlay"], [data-region="eg-minor-overlay"]'
+    ));
+};
+
+/**
  * Print a calm, styled deterrent message inside the browser developer console (neutral, brand-free).
  *
  * @param {string} title Translated console heading.
@@ -251,9 +269,34 @@ const initReviewProtection = async(pageContainer) => {
         }
     };
 
+    let selectionDrag = {active: false, notified: false, x: 0, y: 0};
+
     document.addEventListener('mousedown', (e) => {
         lastMouseButton = e.button;
+        if (!overlayOpen && e.button === 0 && !isInteractiveControlTarget(e.target)) {
+            selectionDrag = {active: true, notified: false, x: e.clientX, y: e.clientY};
+        } else {
+            selectionDrag.active = false;
+        }
     }, true);
+
+    document.addEventListener('mousemove', (e) => {
+        if (!selectionDrag.active || selectionDrag.notified || (e.buttons % 2) !== 1) {
+            return;
+        }
+        if (Math.hypot(e.clientX - selectionDrag.x, e.clientY - selectionDrag.y) >= 12) {
+            selectionDrag.notified = true;
+            showReviewNotice(false);
+        }
+    }, {passive: true});
+
+    document.addEventListener('mouseup', () => {
+        selectionDrag.active = false;
+    }, true);
+
+    window.addEventListener('blur', () => {
+        selectionDrag.active = false;
+    });
 
     document.addEventListener('contextmenu', (e) => {
         e.preventDefault();
@@ -261,16 +304,16 @@ const initReviewProtection = async(pageContainer) => {
     });
 
     document.addEventListener('selectstart', (e) => {
-        if (lastMouseButton === 2 || (e.target && e.target.closest && e.target.closest('[data-region="eg-minor-overlay"]'))) {
+        if (lastMouseButton === 2 || isInteractiveControlTarget(e.target)) {
             return;
         }
         e.preventDefault();
-        if (lastMouseButton === 0) {
-            showReviewNotice(false);
-        }
     });
 
     document.addEventListener('dragstart', (e) => {
+        if (isInteractiveControlTarget(e.target)) {
+            return;
+        }
         e.preventDefault();
         showReviewNotice(false);
     });
@@ -645,6 +688,7 @@ export const init = async(configElementId) => {
             state.modalKind = opts.modalKind || 'major';
             state.currentOverlayEl = overlay;
             state.currentLogId = opts.logId || 0;
+            state.lastActivityAt = Date.now();
             setPageOverlayState(true, true);
             document.body.appendChild(overlay);
             trapFocus(overlay);
@@ -1029,19 +1073,58 @@ export const init = async(configElementId) => {
         });
     }
 
-    // 3. Text selection and drag outside answer boxes and Moodle drag-and-drop questions (minor).
+    // 3. Text selection (12 px drag threshold) and drag outside answer boxes, drag-and-drop questions, and UI controls (minor).
     if (config.detectselection) {
+        let selectionDrag = {active: false, notified: false, x: 0, y: 0};
+
+        document.addEventListener('mousedown', (e) => {
+            if (!state.overlayOpen &&
+                !state.finished &&
+                e.button === 0 &&
+                !isEditableAnswerTarget(e.target) &&
+                !isDragAndDropQuestionTarget(e.target) &&
+                !isInteractiveControlTarget(e.target)
+            ) {
+                selectionDrag = {active: true, notified: false, x: e.clientX, y: e.clientY};
+            } else {
+                selectionDrag.active = false;
+            }
+        }, true);
+
+        document.addEventListener('mousemove', (e) => {
+            if (!selectionDrag.active || selectionDrag.notified || (e.buttons % 2) !== 1) {
+                return;
+            }
+            if (Math.hypot(e.clientX - selectionDrag.x, e.clientY - selectionDrag.y) >= 12) {
+                selectionDrag.notified = true;
+                triggerMinorEvent('selection');
+            }
+        }, {passive: true});
+
+        document.addEventListener('mouseup', () => {
+            selectionDrag.active = false;
+        }, true);
+
+        window.addEventListener('blur', () => {
+            selectionDrag.active = false;
+        });
+
         document.addEventListener('selectstart', (e) => {
-            if (lastMouseButton === 2 || isEditableAnswerTarget(e.target) || isDragAndDropQuestionTarget(e.target)) {
+            if (lastMouseButton === 2 ||
+                isEditableAnswerTarget(e.target) ||
+                isDragAndDropQuestionTarget(e.target) ||
+                isInteractiveControlTarget(e.target)
+            ) {
                 return;
             }
             e.preventDefault();
-            if (lastMouseButton === 0) {
-                triggerMinorEvent('selection');
-            }
         });
+
         document.addEventListener('dragstart', (e) => {
-            if (isEditableAnswerTarget(e.target) || isDragAndDropQuestionTarget(e.target)) {
+            if (isEditableAnswerTarget(e.target) ||
+                isDragAndDropQuestionTarget(e.target) ||
+                isInteractiveControlTarget(e.target)
+            ) {
                 return;
             }
             e.preventDefault();
@@ -1138,6 +1221,7 @@ export const init = async(configElementId) => {
                 return;
             }
             state.focusLostAt = Date.now();
+            state.lastActivityAt = Date.now();
             // Immediately blur exam content as soon as window/tab loses focus.
             setPageOverlayState(true, true);
 
@@ -1158,6 +1242,7 @@ export const init = async(configElementId) => {
         };
 
         const handleFocusReturn = () => {
+            state.lastActivityAt = Date.now();
             // If focus returned BEFORE graceMs elapsed, cancel timer and unblur cleanly with zero incident.
             if (state.focusTimer) {
                 window.clearTimeout(state.focusTimer);
@@ -1230,7 +1315,9 @@ export const init = async(configElementId) => {
         });
 
         window.setInterval(() => {
-            if (state.finished || state.overlayOpen || document.hidden) {
+            if (isBlockingModalActive() || state.overlayOpen || state.focusLostAt !== null ||
+                document.hidden || !document.hasFocus()
+            ) {
                 return;
             }
             const idleMs = Date.now() - state.lastActivityAt;

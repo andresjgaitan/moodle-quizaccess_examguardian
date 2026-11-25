@@ -244,6 +244,16 @@
 }
 
 /* --- Preflight checklist & highlighted limit alert --- */
+/* Prevent flash of preflight instructions on view.php before mod_quiz moves the form into its modal.
+   Preserves visibility on startattempt.php and when JavaScript is disabled (no .jsenabled). */
+body.jsenabled.path-mod-quiz#page-mod-quiz-view #mod_quiz_preflight_form {
+    display: none;
+}
+
+body.jsenabled.path-mod-quiz#page-mod-quiz-view .mod_quiz_preflight_popup #mod_quiz_preflight_form {
+    display: block;
+}
+
 .quizaccess-examguardian-preflight-card {
     border: 1px solid var(--bs-border-color, #dee2e6);
     border-radius: var(--bs-border-radius, 0.5rem);

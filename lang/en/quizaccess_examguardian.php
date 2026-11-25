@@ -70,7 +70,7 @@ $string['overwrite_confirm_body'] = 'You have manually adjusted one or more Exam
 $string['overwrite_confirm_yes'] = 'Apply mode';
 
 $string['logincidents'] = 'Save log of incidents committed by students during an attempt.';
-$string['logincidents_help'] = "Saves a minimal record of each incident (date and time, event type, time away, and any optional student note) so you can review it later in the teacher dashboard.\n\nIf disabled, notices still appear during the quiz, but nothing is saved in Moodle and no report will be available.";
+$string['logincidents_help'] = "Saves a minimal record of each incident (date and time, event type, time away, and any optional student note) so you can review it later in the teacher dashboard.\n\nIf disabled, notices still appear during the exam, but nothing is saved in Moodle and no report will be available.";
 $string['warning_volatile_autoclose'] = 'Notice: Incident logging is currently disabled while auto-submit is enabled. Because no personal incident data is stored in the database, the incident counter works only within the current browser session and will not appear in the teacher report.';
 
 // Fine-tuning accordion group headings.
@@ -120,8 +120,8 @@ $string['detectinactivity_help'] = "A student might be using another device to c
 $string['inactivityseconds'] = 'Inactivity time (seconds)';
 $string['inactivityseconds_help'] = "Seconds without user interaction before showing the inactivity reminder.\n\nDefault: 15 seconds (range: 5 to 300 seconds).";
 
-$string['detectsession'] = 'Prevent opening the exam in multiple tabs or devices at once';
-$string['detectsession_help'] = "Verifies on the server that only one active browser tab or session is accessing the same attempt simultaneously.\n\nRequires incident logging to be enabled.\n\nViolating this counts as a major incident.";
+$string['detectsession'] = 'Prevent opening the exam in multiple tabs, windows, or devices at once';
+$string['detectsession_help'] = "Verifies on the server that the student does not open the same exam attempt in multiple tabs, windows, or devices at once.\n\nRequires incident logging to be enabled.\n\nViolating this counts as a major incident.";
 
 $string['heartbeatinterval'] = 'Periodic connection check (seconds)';
 $string['heartbeatinterval_help'] = "Frequency of integrity connection checks sent to the server (range: 10 to 60 seconds).\n\nProlonged disconnection logs a technical alert for the teacher without ever expelling the student.";
@@ -160,7 +160,7 @@ $string['validation_range'] = 'Value must be between {$a->min} and {$a->max}.';
 
 // Quiz view & navigation (student-facing text kept strictly neutral without plugin brand).
 $string['nav_report'] = 'ExamGuardian';
-$string['quiz_view_description'] = 'This quiz applies exam supervision rules. Before starting, you will review the active conditions and complete a brief automatic check.';
+$string['quiz_view_description'] = 'This exam applies supervision rules. Before starting, you will review the active conditions and complete a brief automatic check.';
 $string['view_report_link'] = 'View ExamGuardian incident dashboard';
 $string['view_historical_report_link'] = 'View historical ExamGuardian incident data';
 
@@ -174,33 +174,33 @@ $string['rule_summary_printscreen'] = 'Do not take screenshots.';
 $string['rule_summary_devtools'] = 'Do not use browser code inspection tools.';
 $string['rule_summary_overlays'] = 'Do not use external extensions such as AI assistants.';
 $string['rule_summary_inactivity'] = 'Inactivity detectors are active; stay active during the exam.';
-$string['rule_summary_session'] = 'Do not open the exam in multiple windows.';
+$string['rule_summary_session'] = 'Do not open the exam in multiple tabs, windows, or devices at once.';
 
 // Default bilingual messages (student-facing, strictly brand-free).
-$string['default_preflightmessage'] = "Important: this assessment includes techniques to detect potential cheating and ensure fair conditions for all students.\n\nBy taking this assessment, you commit to acting with honesty and professional integrity, completing the work on your own without resorting to unauthorised assistance.\n\nReview the active rules before starting:";
+$string['default_preflightmessage'] = "Important: this exam includes techniques to detect potential cheating and ensure fair conditions for all students.\n\nBy taking this exam, you commit to acting with honesty and professional integrity, completing the work on your own without resorting to unauthorised assistance.\n\nReview the active rules before starting:";
 $string['default_modalmessage'] = 'Please remain within the exam environment and follow the active rules to continue your attempt normally.';
-$string['default_inactivitymessage'] = 'Inactivity has been detected during this assessment that could be considered suspicious. Please resume your activity as soon as possible.';
+$string['default_inactivitymessage'] = 'Inactivity has been detected during this exam that could be considered suspicious. Please resume your activity as soon as possible.';
 $string['default_closedmessage'] = "The limit of detected academic integrity incidents for this exam has been reached.\n\nYour attempt has been automatically submitted keeping all your saved answers.\n\nClick \"Continue\" to go to the attempt review page.";
-$string['default_consolemessage'] = "Important: this assessment includes techniques to detect potential cheating and ensure fair conditions for all students.\n\nBy taking this assessment, you commit to acting with honesty and professional integrity, completing the work on your own without resorting to unauthorised assistance.";
+$string['default_consolemessage'] = "Important: this exam includes techniques to detect potential cheating and ensure fair conditions for all students.\n\nBy taking this exam, you commit to acting with honesty and professional integrity, completing the work on your own without resorting to unauthorised assistance.";
 $string['console_warning_title'] = 'Exam Supervision Notice';
 
 // Preflight screen (student-facing, brand-free except teacher-only preview badge).
 $string['preflight_title'] = 'Exam supervision conditions';
 $string['preflight_attention_title'] = 'Attention:';
-$string['preflight_limit_none'] = 'Incidents do not accumulate penalties or close the attempt automatically in this quiz.';
+$string['preflight_limit_none'] = 'Incidents do not accumulate penalties or close the attempt automatically in this exam.';
 $string['preflight_limit_warning_only'] = 'If you commit {$a} of the incidents listed above, you may continue the exam, but it will be flagged for teacher review.';
 $string['preflight_limit_autoclose'] = 'If you commit {$a} of the incidents listed above, your exam attempt will be automatically submitted, keeping all your saved answers.';
 $string['preflight_initial_grace_note'] = 'First incident without penalty is enabled: your first detected incident warns you without counting toward the limit.';
 $string['preflight_privacy_logging_on'] = 'Privacy notice: Detected incidents will be saved with the date and time, the event type, and the time away (if applicable). No device fingerprints or device data are stored.';
-$string['preflight_privacy_logging_off'] = 'Data notice: Incident logging is disabled for this quiz. No personal incident records are stored in Moodle\'s database.';
+$string['preflight_privacy_logging_off'] = 'Privacy notice: Incident logging is disabled for this exam. No personal incident records are stored in Moodle\'s database.';
 $string['preflight_check_js'] = 'JavaScript and connection ready';
 $string['preflight_check_focus'] = 'Exam window active in foreground';
 $string['preflight_status_ok'] = 'Ready';
 $string['preflight_status_failed'] = 'Inactive';
 $string['preflight_status_pending'] = 'Pending';
-$string['preflight_ack_checkbox'] = 'I have read and understood the exam supervision rules and data notice for this assessment.';
-$string['preflight_ack_required'] = 'Please confirm that you have read the assessment conditions before starting.';
-$string['noscript_warning'] = 'JavaScript is disabled or blocked in your browser. Please enable JavaScript and reload this page to take this supervised quiz.';
+$string['preflight_ack_checkbox'] = 'I have read and understood the exam supervision rules and privacy notice for this exam.';
+$string['preflight_ack_required'] = 'Please confirm that you have read the exam conditions before starting.';
+$string['noscript_warning'] = 'JavaScript is disabled or blocked in your browser. Please enable JavaScript and reload this page to take this supervised exam.';
 $string['preview_mode_badge'] = 'Teacher preview mode: ExamGuardian restrictions and logging are bypassed during preview.';
 $string['preview_mode_notice'] = 'Teacher preview mode: ExamGuardian restrictions and incident logging are disabled for your role during preview. To test student blocks and modals, log in with a student account.';
 
@@ -208,15 +208,15 @@ $string['preview_mode_notice'] = 'Teacher preview mode: ExamGuardian restriction
 $string['minor_notice_title'] = 'Action restricted';
 $string['minor_nocount_badge'] = 'Reminder';
 $string['minor_nocount_note'] = 'This reminder does not count as an incident.';
-$string['minor_msg_right_click'] = 'The right-click context menu is disabled during this assessment.';
-$string['minor_msg_selection'] = 'Selecting text or dragging content is disabled during this assessment.';
-$string['minor_msg_paste'] = 'Pasting external text into answer boxes is disabled during this assessment.';
+$string['minor_msg_right_click'] = 'The right-click context menu is disabled during this exam.';
+$string['minor_msg_selection'] = 'Selecting text or dragging content is disabled during this exam.';
+$string['minor_msg_paste'] = 'Pasting external text into answer boxes is disabled during this exam.';
 $string['review_copy_blocked'] = 'You cannot copy this information.';
 $string['btn_understood'] = 'Understood';
 
 $string['modal_title_warning'] = 'Incident detected';
-$string['modal_title_grace'] = 'First incident (no penalty)';
-$string['modal_title_deterrent'] = 'Assessment rules reminder';
+$string['modal_title_grace'] = 'First incident (grace warning)';
+$string['modal_title_deterrent'] = 'Exam rules reminder';
 $string['modal_title_closed'] = 'Attempt submitted automatically — incident limit reached';
 $string['modal_title_inactivity'] = 'Inactivity reminder';
 $string['modal_title_fullscreen_reentry'] = 'Fullscreen mode required';
@@ -230,18 +230,18 @@ $string['modal_badge_reentry'] = 'No penalty';
 $string['modal_badge_network'] = 'Technical notice';
 $string['modal_badge_counter'] = 'Incident {$a->current} of {$a->max}';
 
-$string['modal_body_grace'] = 'We detected an event outside the assessment rules. This first incident works as a grace warning and does not count toward the limit. Click "Return to test" to continue.';
-$string['modal_body_deterrent'] = 'Please remember to follow the assessment rules. This reminder does not penalise or close your attempt.';
+$string['modal_body_grace'] = 'We detected an action outside the exam rules. This first incident works as a grace warning and does not count toward the limit. Click "Return to exam" to continue.';
+$string['modal_body_deterrent'] = 'Please remember to follow the exam rules. This reminder does not penalise or close your attempt.';
 $string['modal_body_remaining'] = 'Incident {$a->current} of {$a->max} recorded. You have {$a->remaining} remaining opportunity/opportunities before the attempt is automatically submitted preserving your saved answers.';
 $string['modal_body_no_autoclose'] = 'Incident {$a->current} of {$a->max} recorded. Your attempt remains open and teachers can review this incident.';
 $string['modal_body_closed'] = "The limit of detected academic integrity incidents for this exam has been reached.\n\nYour attempt has been automatically submitted keeping all your saved answers.\n\nClick \"Continue\" to go to the attempt review page.";
-$string['modal_body_reentry'] = 'To view the exam questions, please activate fullscreen mode. Starting or changing pages does not count as an incident.';
-$string['modal_body_network'] = 'We could not reach the Moodle server for a moment. Your attempt has NOT been closed—please check your internet connection and click "Return to test".';
+$string['modal_body_reentry'] = 'To view the exam questions, please activate fullscreen mode. Starting the exam or changing pages does not count as an incident.';
+$string['modal_body_network'] = 'We could not reach the Moodle server for a moment. Your attempt has NOT been closed—please check your internet connection and click "Return to exam".';
 
-$string['btn_return_test'] = 'Return to test';
+$string['btn_return_test'] = 'Return to exam';
 $string['btn_continue_review'] = 'Continue';
 $string['btn_enter_fullscreen_continue'] = 'Enable fullscreen and continue';
-$string['btn_submit_and_return'] = 'Send note and return to test';
+$string['btn_submit_and_return'] = 'Submit justification and return to exam';
 
 $string['justification_link'] = 'Do you think this was an error?';
 $string['justification_label'] = 'Optional brief note for your teacher';
@@ -265,7 +265,7 @@ $string['event_paste'] = 'Paste blocked';
 $string['event_heartbeat_lost'] = 'Connection / script interruption (technical alert)';
 
 $string['status_active'] = 'Active';
-$string['status_grace'] = 'Initial grace';
+$string['status_grace'] = 'Grace warning';
 $string['status_cancelled'] = 'Cancelled by teacher';
 $string['status_info'] = 'Informative';
 $string['status_technical'] = 'Technical alert';
@@ -314,7 +314,7 @@ $string['autoclosenotenabled'] = 'Automatic attempt submission is not enabled fo
 // Teacher notifications (Moodle Message API — GDPR minimised, never includes student justification text).
 $string['notification_limit_subject'] = 'ExamGuardian: Incident limit reached in "{$a->quizname}"';
 $string['notification_limit_small'] = '{$a->studentname} reached {$a->activecount}/{$a->maxwarnings} incidents in "{$a->quizname}" (Attempt {$a->attemptnumber}).';
-$string['notification_limit_body'] = "Hello,\n\nStudent {\$a->studentname} has reached the configured incident limit ({\$a->activecount} / {\$a->maxwarnings}) in the quiz \"{\$a->quizname}\" (Attempt {\$a->attemptnumber}).\n\nAttempt status: {\$a->status}\n\nReview the incident dashboard here:\n{\$a->reporturl}";
+$string['notification_limit_body'] = "Hello,\n\nStudent {\$a->studentname} has reached the configured incident limit ({\$a->activecount} / {\$a->maxwarnings}) in the exam \"{\$a->quizname}\" (Attempt {\$a->attemptnumber}).\n\nAttempt status: {\$a->status}\n\nReview the incident dashboard here:\n{\$a->reporturl}";
 $string['notification_contexturlname'] = 'Open ExamGuardian incident dashboard';
 $string['notification_status_autoclosed'] = 'Submitted automatically';
 $string['notification_status_inprogress'] = 'Still in progress (student may finish normally)';
@@ -341,7 +341,7 @@ $string['privacy:metadata:quizaccess_examguardian_log:attemptid'] = 'The ID of t
 $string['privacy:metadata:quizaccess_examguardian_log:userid'] = 'The ID of the student associated with the incident.';
 $string['privacy:metadata:quizaccess_examguardian_log:eventtype'] = 'The categorised code of the detected supervision event.';
 $string['privacy:metadata:quizaccess_examguardian_log:severity'] = 'The severity level of the event (minor, major, or technical).';
-$string['privacy:metadata:quizaccess_examguardian_log:status'] = 'The status of the incident (active, initial grace, cancelled by teacher, informative, or technical alert).';
+$string['privacy:metadata:quizaccess_examguardian_log:status'] = 'The status of the incident (active, grace warning, cancelled by teacher, informative, or technical alert).';
 $string['privacy:metadata:quizaccess_examguardian_log:duration'] = 'Optional duration in seconds away from the exam.';
 $string['privacy:metadata:quizaccess_examguardian_log:justification'] = 'Optional brief plain-text note submitted by the student (maximum 300 characters).';
 $string['privacy:metadata:quizaccess_examguardian_log:cancelledby'] = 'The ID of the teacher who cancelled/discounted the incident (anonymised to 0 if the teacher account is deleted).';
