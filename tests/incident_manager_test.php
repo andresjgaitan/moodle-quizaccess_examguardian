@@ -352,4 +352,45 @@ final class incident_manager_test extends advanced_testcase {
 
         $sink->close();
     }
+
+    /**
+     * Test resuming an attempt in a newly opened tab (isinit = true) produces ZERO false positives,
+     * while a displaced tab that is still open and sends a heartbeat (isinit = false) IS caught as duplicate_session.
+     */
+    public function test_resuming_attempt_in_new_tab_does_not_false_positive(): void {
+        $this->resetAfterTest();
+
+        $fx = $this->create_attempt_fixture([
+            'examguardian_initialgrace' => 0,
+            'examguardian_maxwarnings' => 5,
+            'examguardian_autoclose' => 0,
+            'examguardian_heartbeatinterval' => 20,
+            'examguardian_detectsession' => 1,
+        ]);
+        $settings = settings_manager::get_effective_settings((int) $fx['quiz']->id);
+
+        // 1. Tab A opens the attempt (isinit = true) and sends a regular heartbeat (isinit = false).
+        $initA = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-A', null, null, 1700000100, true);
+        $this->assertFalse($initA['duplicatesession']);
+        $this->assertEquals(0, $initA['activecount']);
+
+        $hbA = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-A', null, null, 1700000110, false);
+        $this->assertFalse($hbA['duplicatesession']);
+        $this->assertEquals(0, $hbA['activecount']);
+
+        // 2. Student closes Tab A and resumes the attempt in Tab B 5 seconds later (isinit = true) -> NO false positive.
+        $initB = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-B', null, null, 1700000115, true);
+        $this->assertFalse($initB['duplicatesession']);
+        $this->assertEquals(0, $initB['activecount']);
+
+        // Tab B continues sending normal heartbeats cleanly.
+        $hbB = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-B', null, null, 1700000125, false);
+        $this->assertFalse($hbB['duplicatesession']);
+        $this->assertEquals(0, $hbB['activecount']);
+
+        // 3. If Tab A was actually STILL open and sends a subsequent heartbeat (isinit = false) -> CONFIRMED duplicate_session!
+        $hbAstillAlive = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-A', null, null, 1700000130, false);
+        $this->assertTrue($hbAstillAlive['duplicatesession']);
+        $this->assertEquals(1, $hbAstillAlive['activecount']);
+    }
 }

@@ -45,6 +45,7 @@ class sync extends external_api {
             'tabtoken' => new external_value(PARAM_ALPHANUMEXT, 'Per-tab browser session token'),
             'eventtype' => new external_value(PARAM_ALPHANUMEXT, 'Optional whitelisted event type code', VALUE_DEFAULT, ''),
             'duration' => new external_value(PARAM_INT, 'Optional duration in seconds', VALUE_DEFAULT, 0),
+            'isinit' => new external_value(PARAM_BOOL, 'True on initial page load to claim session cleanly', VALUE_DEFAULT, false),
         ]);
     }
 
@@ -55,13 +56,15 @@ class sync extends external_api {
      * @param string $tabtoken
      * @param string $eventtype
      * @param int $duration
+     * @param bool $isinit
      * @return array<string, mixed>
      */
     public static function execute(
         int $attemptid,
         string $tabtoken,
         string $eventtype = '',
-        int $duration = 0
+        int $duration = 0,
+        bool $isinit = false
     ): array {
         global $USER;
 
@@ -70,6 +73,7 @@ class sync extends external_api {
             'tabtoken' => $tabtoken,
             'eventtype' => $eventtype,
             'duration' => $duration,
+            'isinit' => $isinit,
         ]);
 
         $attemptobj = quiz_attempt::create($params['attemptid']);
@@ -146,7 +150,9 @@ class sync extends external_api {
             $settings,
             $params['tabtoken'],
             $cleanEvent,
-            $cleanDuration
+            $cleanDuration,
+            null,
+            (bool) $params['isinit']
         );
     }
 

@@ -205,6 +205,7 @@ class incident_manager {
      * @param string|null $eventtype Optional whitelisted event code.
      * @param int|null $duration Optional duration in seconds (focus loss or inactivity).
      * @param int|null $now Optional timestamp override (for unit tests).
+     * @param bool $isinit True on initial page load so a legitimately resumed tab claims ownership without false positive.
      * @return array<string, mixed>
      */
     public static function sync_attempt(
@@ -213,7 +214,8 @@ class incident_manager {
         string $tabtoken,
         ?string $eventtype = null,
         ?int $duration = null,
-        ?int $now = null
+        ?int $now = null,
+        bool $isinit = false
     ): array {
         global $DB;
 
@@ -292,8 +294,12 @@ class incident_manager {
             }
 
             // 2. Detect simultaneous duplicate session on active attempt.
+            // On initial load ($isinit === true), a new tab cleanly claims ownership (previous tab may have been closed).
+            // Only a non-init heartbeat/event from a displaced tab confirms two windows are truly open simultaneously.
             $activewindow = max(25, ((int) $settings->heartbeatinterval) * 2 + 10);
-            if (!empty($settings->detectsession) &&
+            if ($isinit) {
+                $state->sessiontoken = $cleanToken;
+            } else if (!empty($settings->detectsession) &&
                 $state->sessiontoken !== '' &&
                 $state->sessiontoken !== $cleanToken &&
                 $state->lastheartbeat > 0 &&

@@ -701,9 +701,10 @@ export const init = async(configElementId) => {
      *
      * @param {string} eventType Optional event code.
      * @param {number} duration Optional duration in seconds.
+     * @param {boolean} isInit True on initial page load so resumed tabs claim ownership cleanly.
      * @returns {Promise<Object|null>}
      */
-    const syncWithServer = async(eventType = '', duration = 0) => {
+    const syncWithServer = async(eventType = '', duration = 0, isInit = false) => {
         if (!config.logincidents || state.finished) {
             return null;
         }
@@ -715,6 +716,7 @@ export const init = async(configElementId) => {
                     tabtoken: tabToken,
                     eventtype: eventType,
                     duration: Math.max(0, Math.round(duration || 0)),
+                    isinit: Boolean(isInit),
                 },
             }])[0];
 
@@ -1215,7 +1217,33 @@ export const init = async(configElementId) => {
         observer.observe(document.body, {childList: true});
     }
 
-    // 11. Initial sync and periodic heartbeat (when incident logging is enabled).
+    // 10b. Instant same-browser concurrent tab detection via BroadcastChannel (zero false positives when old tab was closed).
+    if (config.detectsession && typeof window.BroadcastChannel === 'function') {
+        try {
+            const channel = new window.BroadcastChannel(`examguardian_attempt_${attemptId}`);
+            channel.addEventListener('message', (e) => {
+                if (state.finished || !e.data || e.data.token === tabToken) {
+                    return;
+                }
+                if (e.data.type === 'claim') {
+                    // Another tab just opened while this tab is still alive -> reply alive & report duplicate session.
+                    channel.postMessage({type: 'alive', token: tabToken});
+                    triggerMajorEvent('duplicate_session', 0);
+                } else if (e.data.type === 'alive') {
+                    // An older tab is confirmed alive right now -> report duplicate session immediately.
+                    triggerMajorEvent('duplicate_session', 0);
+                }
+            });
+            channel.postMessage({type: 'claim', token: tabToken});
+            window.addEventListener('pagehide', () => {
+                channel.close();
+            });
+        } catch (e) {
+            // Ignore BroadcastChannel errors in restricted contexts; server heartbeat remains active.
+        }
+    }
+
+    // 11. Initial sync (isInit=true to claim ownership cleanly) and periodic heartbeat (isInit=false).
     if (config.logincidents) {
         const checkSyncResponse = (resp) => {
             if (!resp) {
@@ -1253,12 +1281,13 @@ export const init = async(configElementId) => {
             }
         };
 
-        syncWithServer('', 0).then(checkSyncResponse);
+        // Initial load passes isInit=true so resuming an attempt after closing a tab never causes a false positive.
+        syncWithServer('', 0, true).then(checkSyncResponse);
 
         const hbMs = Math.max(10, Number(config.heartbeatinterval) || 20) * 1000;
         window.setInterval(() => {
             if (!state.finished) {
-                syncWithServer('', 0).then(checkSyncResponse);
+                syncWithServer('', 0, false).then(checkSyncResponse);
             }
         }, hbMs);
     }
