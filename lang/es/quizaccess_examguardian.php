@@ -42,7 +42,7 @@ $string['admin_defaults_heading'] = 'Valores por defecto para nuevos cuestionari
 $string['admin_messages_bilingual_note'] = 'Deja cualquier mensaje vacío para utilizar automáticamente el texto predeterminado en el idioma activo del alumno (Inglés / Español).';
 
 // Formulario del cuestionario: cabecera, introducción, interruptor maestro y modos (docente).
-$string['section_header'] = 'Detectores de incidencias en examen - integridad académica';
+$string['section_header'] = 'Detectores de incidencias en examen - integridad académica (ExamGuardian)';
 $string['section_intro'] = 'En este apartado puedes activar funciones de detección automáticas para prevenir trampas durante el examen, como detectar intentos de copiar preguntas a una IA, cambiar de pestaña o ventana, imprimir el cuestionario o realizar capturas de pantalla.';
 
 $string['enabled'] = 'Activar detectores de incidencias e integridad académica en este cuestionario';

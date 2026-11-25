@@ -42,7 +42,7 @@ $string['admin_defaults_heading'] = 'Default settings for new quizzes';
 $string['admin_messages_bilingual_note'] = 'Leave any message blank to automatically use the built-in translated text in the student\'s active language (English / Spanish).';
 
 // Quiz settings form: header, intro, master switch, and modes (teacher facing).
-$string['section_header'] = 'Exam incident detectors - academic integrity';
+$string['section_header'] = 'Exam incident detectors - academic integrity (ExamGuardian)';
 $string['section_intro'] = 'In this section you can enable automatic detection features to help prevent cheating during the exam, such as detecting attempts to copy questions into an AI tool, switching tabs or windows, printing the quiz, or taking screenshots.';
 
 $string['enabled'] = 'Enable exam incident detectors and academic integrity in this quiz';
