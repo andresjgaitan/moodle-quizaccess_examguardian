@@ -16,9 +16,9 @@
 /**
  * Preflight automated technical checklist and start button gating.
  *
- * Keeps the "Start attempt" button disabled until JS/connection check, active window check,
- * and reading acknowledgement checkbox are all satisfied. Fullscreen is requested smoothly
- * upon entering attempt.php so browser navigation never triggers duplicate prompts.
+ * Keeps the "Start attempt" button disabled until JS/connection check, active window focus check,
+ * and reading acknowledgement checkbox are all satisfied. Immediately reflects focus loss with a
+ * visible error state ("Incorrecto" / "Inactive") and restores green check when focus returns.
  *
  * @module     quizaccess_examguardian/preflight
  * @copyright  2026 Andrés Gaitán <andresjgaitan@gmail.com>
@@ -28,28 +28,35 @@
 import * as Str from 'core/str';
 
 /**
- * Update visual checkmark and badge for a single checklist row.
+ * Update visual icon, border state, and status badge for a single checklist row.
  *
  * @param {HTMLElement|null} item Checklist item container.
- * @param {boolean} passed Whether the check passed.
+ * @param {'ok'|'failed'|'pending'} rowState Visual check state.
  * @param {Object} labels Translated status strings.
  */
-const updateCheckRow = (item, passed, labels) => {
+const updateCheckRow = (item, rowState, labels) => {
     if (!item) {
         return;
     }
-    item.classList.toggle('is-passed', passed);
+    const isOk = rowState === 'ok';
+    const isFailed = rowState === 'failed';
+
+    item.classList.toggle('is-passed', isOk);
+    item.classList.toggle('is-failed', isFailed);
+
     const icon = item.querySelector('[data-role="icon"]');
     const badge = item.querySelector('[data-role="status"]');
 
     if (icon) {
-        icon.textContent = passed ? '\u2713' : '\u25CB';
-        icon.classList.toggle('text-success', passed);
+        icon.textContent = isOk ? '\u2713' : (isFailed ? '\u2715' : '\u25CB');
+        icon.classList.toggle('text-success', isOk);
+        icon.classList.toggle('text-danger', isFailed);
     }
     if (badge) {
-        badge.textContent = passed ? labels.ok : labels.pending;
-        badge.classList.toggle('text-bg-success', passed);
-        badge.classList.toggle('text-bg-secondary', !passed);
+        badge.textContent = isOk ? labels.ok : (isFailed ? labels.failed : labels.pending);
+        badge.classList.toggle('text-bg-success', isOk);
+        badge.classList.toggle('text-bg-danger', isFailed);
+        badge.classList.toggle('text-bg-secondary', !isOk && !isFailed);
     }
 };
 
@@ -69,27 +76,30 @@ export const init = async() => {
     const jsRow = root.querySelector('[data-check="js"]');
     const focusRow = root.querySelector('[data-check="focus"]');
 
-    let labels = {ok: 'OK', pending: '...'};
+    let labels = {ok: 'Ready', failed: 'Inactive', pending: '...'};
     try {
         const fetched = await Str.get_strings([
             {key: 'preflight_status_ok', component: 'quizaccess_examguardian'},
+            {key: 'preflight_status_failed', component: 'quizaccess_examguardian'},
             {key: 'preflight_status_pending', component: 'quizaccess_examguardian'},
         ]);
-        labels = {ok: fetched[0], pending: fetched[1]};
+        labels = {ok: fetched[0], failed: fetched[1], pending: fetched[2]};
     } catch (e) {
         // Keep minimal fallback labels.
     }
+
+    let windowFocused = document.hasFocus();
 
     /**
      * Evaluate checklist criteria and enable/disable the Start attempt button.
      */
     const evaluateAll = () => {
         const jsOk = true;
-        const focusOk = !document.hidden;
+        const focusOk = !document.hidden && windowFocused;
         const ackOk = Boolean(ackCheckbox && ackCheckbox.checked);
 
-        updateCheckRow(jsRow, jsOk, labels);
-        updateCheckRow(focusRow, focusOk, labels);
+        updateCheckRow(jsRow, jsOk ? 'ok' : 'failed', labels);
+        updateCheckRow(focusRow, focusOk ? 'ok' : 'failed', labels);
 
         const allReady = jsOk && focusOk && ackOk;
         if (submitBtn) {
@@ -102,9 +112,24 @@ export const init = async() => {
         ackCheckbox.addEventListener('change', evaluateAll);
     }
 
-    document.addEventListener('visibilitychange', evaluateAll);
-    window.addEventListener('focus', evaluateAll);
-    window.addEventListener('blur', evaluateAll);
+    window.addEventListener('blur', () => {
+        windowFocused = false;
+        evaluateAll();
+    });
+
+    window.addEventListener('focus', () => {
+        windowFocused = true;
+        evaluateAll();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            windowFocused = false;
+        } else {
+            windowFocused = document.hasFocus();
+        }
+        evaluateAll();
+    });
 
     // Mark legitimate transition from preflight into attempt.php so initial fullscreen prompt is neutral.
     form.addEventListener('submit', () => {

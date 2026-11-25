@@ -154,7 +154,7 @@ class settings_manager {
                 'detectoverlays' => 0,
                 'detectinactivity' => 1,
                 'inactivityseconds' => 15,
-                'detectsession' => 1,
+                'detectsession' => 0,
                 'heartbeatinterval' => 20,
                 'initialgrace' => 1,
                 'maxwarnings' => 5,

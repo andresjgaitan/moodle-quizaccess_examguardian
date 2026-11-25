@@ -243,11 +243,20 @@
     font-weight: 600;
 }
 
-/* --- Preflight checklist --- */
+/* --- Preflight checklist & highlighted limit alert --- */
 .quizaccess-examguardian-preflight-card {
     border: 1px solid var(--bs-border-color, #dee2e6);
     border-radius: var(--bs-border-radius, 0.5rem);
     background-color: var(--bs-body-bg, #fff);
+}
+
+.quizaccess-examguardian-limit-alert {
+    padding: 0.85rem 1rem;
+    background-color: #fff8e1;
+    color: #212529;
+    border: 2px solid #d97706;
+    border-left: 5px solid #b45309;
+    border-radius: var(--bs-border-radius, 0.5rem);
 }
 
 .quizaccess-examguardian-check-item {
@@ -264,6 +273,11 @@
 .quizaccess-examguardian-check-item.is-passed {
     border-color: var(--bs-success, #198754);
     background-color: rgba(25, 135, 84, 0.08);
+}
+
+.quizaccess-examguardian-check-item.is-failed {
+    border-color: var(--bs-danger, #dc3545);
+    background-color: rgba(220, 53, 69, 0.08);
 }
 
 .quizaccess-examguardian-check-icon {

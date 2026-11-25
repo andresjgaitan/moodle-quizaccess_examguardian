@@ -98,6 +98,7 @@ class preflight_panel implements renderable, templatable {
             'intromessage' => $intro,
             'hasrules' => !empty($rules),
             'rules' => $rules,
+            'attention_title' => get_string('preflight_attention_title', 'quizaccess_examguardian'),
             'limitnote' => $limitnote,
             'initialgrace' => !empty($this->settings->initialgrace) && !$isdeterrent,
             'initialgracenote' => get_string('preflight_initial_grace_note', 'quizaccess_examguardian'),

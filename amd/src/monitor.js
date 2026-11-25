@@ -371,7 +371,24 @@ export const init = async(configElementId) => {
         networkAlertShown: false,
         currentLogId: 0,
         volatileNotified: false,
+        modalKind: 'none',
+        triggerInFlight: false,
+        modalClosedAt: 0,
+        lastMajorEventType: '',
     };
+
+    /**
+     * Check whether a blocking modal is currently open or an incident request is already in flight.
+     *
+     * Prevents cascading violations while the student is reading/reacting to an open modal.
+     *
+     * @returns {boolean}
+     */
+    const isBlockingModalActive = () => (
+        state.finished ||
+        state.triggerInFlight ||
+        (state.overlayOpen && state.modalKind !== 'minor')
+    );
 
     if (!config.logincidents) {
         try {
@@ -480,6 +497,13 @@ export const init = async(configElementId) => {
             state.currentOverlayEl = null;
         }
         state.overlayOpen = false;
+        state.modalKind = 'none';
+        state.focusLostAt = null;
+        if (state.focusTimer) {
+            window.clearTimeout(state.focusTimer);
+            state.focusTimer = null;
+        }
+        state.modalClosedAt = Date.now();
         setPageOverlayState(false, false);
 
         if (state.previousFocus && typeof state.previousFocus.focus === 'function') {
@@ -561,6 +585,7 @@ export const init = async(configElementId) => {
 
             state.previousFocus = document.activeElement;
             state.overlayOpen = true;
+            state.modalKind = 'minor';
             state.currentOverlayEl = overlay;
             setPageOverlayState(true, false);
             document.body.appendChild(overlay);
@@ -619,6 +644,7 @@ export const init = async(configElementId) => {
                 state.previousFocus = document.activeElement;
             }
             state.overlayOpen = true;
+            state.modalKind = opts.modalKind || 'major';
             state.currentOverlayEl = overlay;
             state.currentLogId = opts.logId || 0;
             setPageOverlayState(true, true);
@@ -685,18 +711,6 @@ export const init = async(configElementId) => {
     };
 
     /**
-     * Request fullscreen if required by quiz settings and return cleanly to the test.
-     */
-    const returnToTestAction = () => {
-        closeOverlay();
-        if (config.requirefullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen) {
-            document.documentElement.requestFullscreen().catch(() => {
-                // Browser may require an explicit gesture; next fullscreen check will guide the student.
-            });
-        }
-    };
-
-    /**
      * Call unified server sync endpoint (heartbeat + single session + optional incident logging).
      *
      * @param {string} eventType Optional event code.
@@ -737,6 +751,7 @@ export const init = async(configElementId) => {
             if (state.consecutiveHeartbeatFails >= 2 && !state.networkAlertShown && !state.overlayOpen) {
                 state.networkAlertShown = true;
                 showMajorModal({
+                    modalKind: 'network',
                     title: strMap.modal_title_network,
                     badgeText: strMap.modal_badge_network,
                     badgeClass: 'text-bg-secondary',
@@ -753,167 +768,196 @@ export const init = async(configElementId) => {
     };
 
     /**
+     * Request fullscreen if required by quiz settings and return cleanly to the test.
+     * If returning from a duplicate_session modal, reclaims session cleanly on server (isInit = true).
+     */
+    const returnToTestAction = () => {
+        const wasDuplicate = state.lastMajorEventType === 'duplicate_session';
+        state.lastMajorEventType = '';
+        closeOverlay();
+        if (wasDuplicate && config.logincidents && !state.finished) {
+            syncWithServer('', 0, true);
+        }
+        if (config.requirefullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen().catch(() => {
+                // Browser may require an explicit gesture; next fullscreen check will guide the student.
+            });
+        }
+    };
+
+    /**
      * Process a major supervision event (server-authoritative when logging ON, volatile when logging OFF).
      *
      * @param {string} eventType Whitelisted major event code.
      * @param {number} duration Optional seconds away.
      */
     const triggerMajorEvent = async(eventType, duration = 0) => {
-        if (state.finished || state.isInternalNav || isClientDebounced(eventType)) {
+        if (isBlockingModalActive() || state.isInternalNav || isClientDebounced(eventType)) {
             return;
         }
 
-        // Immediate background blur while processing to protect exam content.
-        setPageOverlayState(true, true);
+        state.triggerInFlight = true;
+        state.lastMajorEventType = eventType;
 
-        let logId = 0;
-        let recordedStatus = '';
+        try {
+            // Immediate background blur while processing to protect exam content.
+            setPageOverlayState(true, true);
 
-        if (config.logincidents) {
-            const resp = await syncWithServer(eventType, duration);
-            if (resp) {
-                logId = Number(resp.logid) || 0;
-                recordedStatus = resp.status || '';
-            }
-        } else {
-            // Volatile in-browser counter when incident logging is disabled (ZERO DB writes).
-            if (config.isdeterrent) {
-                recordedStatus = 'info';
-            } else if (config.initialgrace && !state.graceUsed) {
-                state.graceUsed = true;
-                recordedStatus = 'grace';
-                try {
-                    window.sessionStorage.setItem(volatileGraceKey, '1');
-                } catch (e) {
-                    // Ignore storage restriction.
+            let logId = 0;
+            let recordedStatus = '';
+
+            if (config.logincidents) {
+                const resp = await syncWithServer(eventType, duration);
+                if (resp) {
+                    logId = Number(resp.logid) || 0;
+                    recordedStatus = resp.status || '';
                 }
             } else {
-                state.activeCount++;
-                recordedStatus = 'active';
-                try {
-                    window.sessionStorage.setItem(volatileCountKey, String(state.activeCount));
-                } catch (e) {
-                    // Ignore storage restriction.
-                }
-                if (config.autoclose && config.maxwarnings > 0 && state.activeCount >= config.maxwarnings) {
+                // Volatile in-browser counter when incident logging is disabled (ZERO DB writes).
+                if (config.isdeterrent) {
+                    recordedStatus = 'info';
+                } else if (config.initialgrace && !state.graceUsed) {
+                    state.graceUsed = true;
+                    recordedStatus = 'grace';
                     try {
-                        const fin = await Ajax.call([{
-                            methodname: 'quizaccess_examguardian_finish_attempt',
-                            args: {attemptid: attemptId},
-                        }])[0];
-                        if (fin && fin.finished) {
-                            state.finished = true;
-                            state.reviewUrl = fin.reviewurl || state.reviewUrl;
-                        }
+                        window.sessionStorage.setItem(volatileGraceKey, '1');
                     } catch (e) {
-                        // Fall through to show warning modal.
+                        // Ignore storage restriction.
                     }
-                } else if (
-                    config.notifyteacher &&
-                    config.maxwarnings > 0 &&
-                    state.activeCount >= config.maxwarnings &&
-                    !state.volatileNotified
-                ) {
-                    state.volatileNotified = true;
-                    Ajax.call([{
-                        methodname: 'quizaccess_examguardian_sync',
-                        args: {
-                            attemptid: attemptId,
-                            tabtoken: tabToken,
-                            eventtype: 'limit_reached',
-                            duration: 0,
-                        },
-                    }])[0].catch(() => {
-                        // Never block student if notification request fails.
-                    });
+                } else {
+                    state.activeCount++;
+                    recordedStatus = 'active';
+                    try {
+                        window.sessionStorage.setItem(volatileCountKey, String(state.activeCount));
+                    } catch (e) {
+                        // Ignore storage restriction.
+                    }
+                    if (config.autoclose && config.maxwarnings > 0 && state.activeCount >= config.maxwarnings) {
+                        try {
+                            const fin = await Ajax.call([{
+                                methodname: 'quizaccess_examguardian_finish_attempt',
+                                args: {attemptid: attemptId},
+                            }])[0];
+                            if (fin && fin.finished) {
+                                state.finished = true;
+                                state.reviewUrl = fin.reviewurl || state.reviewUrl;
+                            }
+                        } catch (e) {
+                            // Fall through to show warning modal.
+                        }
+                    } else if (
+                        config.notifyteacher &&
+                        config.maxwarnings > 0 &&
+                        state.activeCount >= config.maxwarnings &&
+                        !state.volatileNotified
+                    ) {
+                        state.volatileNotified = true;
+                        Ajax.call([{
+                            methodname: 'quizaccess_examguardian_sync',
+                            args: {
+                                attemptid: attemptId,
+                                tabtoken: tabToken,
+                                eventtype: 'limit_reached',
+                                duration: 0,
+                            },
+                        }])[0].catch(() => {
+                            // Never block student if notification request fails.
+                        });
+                    }
                 }
             }
-        }
 
-        const eventLabel = strMap[`event_${eventType}`] || eventType;
+            const eventLabel = strMap[`event_${eventType}`] || eventType;
 
-        if (state.finished) {
+            if (state.finished) {
+                await showMajorModal({
+                    modalKind: 'closed',
+                    title: strMap.modal_title_closed,
+                    badgeText: strMap.modal_badge_closed,
+                    badgeClass: 'text-bg-danger',
+                    eventDescription: eventLabel,
+                    bodyText: (config.messages && config.messages.closed) || strMap.modal_body_closed,
+                    primaryLabel: strMap.btn_continue_review,
+                    allowJustification: true,
+                    logId,
+                    showRulesLine: false,
+                    onPrimary: () => {
+                        window.location.href = state.reviewUrl || window.location.href;
+                    },
+                });
+                return;
+            }
+
+            if (config.isdeterrent || recordedStatus === 'info') {
+                await showMajorModal({
+                    modalKind: 'major',
+                    title: strMap.modal_title_deterrent,
+                    badgeText: strMap.modal_badge_deterrent,
+                    badgeClass: 'text-bg-info text-dark',
+                    eventDescription: eventLabel,
+                    bodyText: config.messages.modal || strMap.modal_body_deterrent,
+                    primaryLabel: strMap.btn_return_test,
+                    allowJustification: true,
+                    logId,
+                    showRulesLine: true,
+                    onPrimary: returnToTestAction,
+                });
+                return;
+            }
+
+            if (recordedStatus === 'grace') {
+                await showMajorModal({
+                    modalKind: 'major',
+                    title: strMap.modal_title_grace,
+                    badgeText: strMap.modal_badge_grace,
+                    badgeClass: 'text-bg-warning text-dark',
+                    eventDescription: eventLabel,
+                    bodyText: strMap.modal_body_grace,
+                    primaryLabel: strMap.btn_return_test,
+                    allowJustification: true,
+                    logId,
+                    showRulesLine: true,
+                    onPrimary: returnToTestAction,
+                });
+                return;
+            }
+
+            const max = Number(config.maxwarnings) || 0;
+            const remaining = max > 0 ? Math.max(0, max - state.activeCount) : -1;
+            const badgeText = max > 0
+                ? formatStr(strMap.modal_badge_counter, {current: state.activeCount, max})
+                : '';
+
+            let bodyText = config.messages.modal || '';
+            if (max > 0 && config.autoclose) {
+                bodyText = formatStr(strMap.modal_body_remaining, {
+                    current: state.activeCount,
+                    max,
+                    remaining,
+                });
+            } else if (max > 0) {
+                bodyText = formatStr(strMap.modal_body_no_autoclose, {
+                    current: state.activeCount,
+                    max,
+                });
+            }
+
             await showMajorModal({
-                title: strMap.modal_title_closed,
-                badgeText: strMap.modal_badge_closed,
-                badgeClass: 'text-bg-danger',
+                modalKind: 'major',
+                title: strMap.modal_title_warning,
+                badgeText,
+                badgeClass: remaining <= 1 && max > 0 ? 'text-bg-danger' : 'text-bg-warning text-dark',
                 eventDescription: eventLabel,
-                bodyText: (config.messages && config.messages.closed) || strMap.modal_body_closed,
-                primaryLabel: strMap.btn_continue_review,
-                allowJustification: true,
-                logId,
-                showRulesLine: false,
-                onPrimary: () => {
-                    window.location.href = state.reviewUrl || window.location.href;
-                },
-            });
-            return;
-        }
-
-        if (config.isdeterrent || recordedStatus === 'info') {
-            await showMajorModal({
-                title: strMap.modal_title_deterrent,
-                badgeText: strMap.modal_badge_deterrent,
-                badgeClass: 'text-bg-info text-dark',
-                eventDescription: eventLabel,
-                bodyText: config.messages.modal || strMap.modal_body_deterrent,
+                bodyText,
                 primaryLabel: strMap.btn_return_test,
                 allowJustification: true,
                 logId,
                 showRulesLine: true,
                 onPrimary: returnToTestAction,
             });
-            return;
+        } finally {
+            state.triggerInFlight = false;
         }
-
-        if (recordedStatus === 'grace') {
-            await showMajorModal({
-                title: strMap.modal_title_grace,
-                badgeText: strMap.modal_badge_grace,
-                badgeClass: 'text-bg-warning text-dark',
-                eventDescription: eventLabel,
-                bodyText: strMap.modal_body_grace,
-                primaryLabel: strMap.btn_return_test,
-                allowJustification: true,
-                logId,
-                showRulesLine: true,
-                onPrimary: returnToTestAction,
-            });
-            return;
-        }
-
-        const max = Number(config.maxwarnings) || 0;
-        const remaining = max > 0 ? Math.max(0, max - state.activeCount) : -1;
-        const badgeText = max > 0
-            ? formatStr(strMap.modal_badge_counter, {current: state.activeCount, max})
-            : '';
-
-        let bodyText = config.messages.modal || '';
-        if (max > 0 && config.autoclose) {
-            bodyText = formatStr(strMap.modal_body_remaining, {
-                current: state.activeCount,
-                max,
-                remaining,
-            });
-        } else if (max > 0) {
-            bodyText = formatStr(strMap.modal_body_no_autoclose, {
-                current: state.activeCount,
-                max,
-            });
-        }
-
-        await showMajorModal({
-            title: strMap.modal_title_warning,
-            badgeText,
-            badgeClass: remaining <= 1 && max > 0 ? 'text-bg-danger' : 'text-bg-warning text-dark',
-            eventDescription: eventLabel,
-            bodyText,
-            primaryLabel: strMap.btn_return_test,
-            allowJustification: true,
-            logId,
-            showRulesLine: true,
-            onPrimary: returnToTestAction,
-        });
     };
 
     /**
@@ -1087,7 +1131,9 @@ export const init = async(configElementId) => {
         const graceMs = Math.max(0, Number(config.focusgrace) || 0) * 1000;
 
         const handleFocusLeave = () => {
-            if (state.finished || state.isInternalNav || state.focusLostAt !== null) {
+            if (isBlockingModalActive() || state.isInternalNav || state.focusLostAt !== null ||
+                (Date.now() - state.modalClosedAt) < 1200
+            ) {
                 return;
             }
             state.focusLostAt = Date.now();
@@ -1096,7 +1142,7 @@ export const init = async(configElementId) => {
             }
             // Pre-blur after grace expires if student is still away.
             state.focusTimer = window.setTimeout(() => {
-                if (state.focusLostAt !== null && !state.isInternalNav && !state.finished) {
+                if (state.focusLostAt !== null && !state.isInternalNav && !isBlockingModalActive()) {
                     setPageOverlayState(true, true);
                 }
             }, graceMs + 100);
@@ -1113,7 +1159,7 @@ export const init = async(configElementId) => {
             const elapsedMs = Date.now() - state.focusLostAt;
             state.focusLostAt = null;
 
-            if (state.isInternalNav || state.finished) {
+            if (isBlockingModalActive() || state.isInternalNav || (Date.now() - state.modalClosedAt) < 1200) {
                 return;
             }
             if (elapsedMs > graceMs) {
@@ -1136,7 +1182,9 @@ export const init = async(configElementId) => {
     // 8. Fullscreen enforcement with guided multipage re-entry without penalty.
     if (config.requirefullscreen) {
         document.addEventListener('fullscreenchange', () => {
-            if (!document.fullscreenElement && !state.isInternalNav && !state.finished) {
+            if (!document.fullscreenElement && !state.isInternalNav && !isBlockingModalActive() &&
+                (Date.now() - state.modalClosedAt) >= 1200
+            ) {
                 triggerMajorEvent('fullscreen_exit', 0);
             }
         });
@@ -1144,6 +1192,7 @@ export const init = async(configElementId) => {
         // On attempt page load (fresh start or multipage navigation), guide student into fullscreen neutrally.
         if (!document.fullscreenElement) {
             showMajorModal({
+                modalKind: 'reentry',
                 title: strMap.modal_title_fullscreen_reentry,
                 badgeText: strMap.modal_badge_reentry,
                 badgeClass: 'text-bg-primary',
@@ -1183,6 +1232,7 @@ export const init = async(configElementId) => {
                 state.lastActivityAt = Date.now();
                 // Inactivity shows a friendly blurred reminder only: never counts as violation and never writes to DB.
                 showMajorModal({
+                    modalKind: 'inactivity',
                     title: strMap.modal_title_inactivity,
                     badgeText: strMap.modal_badge_inactivity,
                     badgeClass: 'text-bg-info text-dark',
@@ -1251,6 +1301,7 @@ export const init = async(configElementId) => {
             }
             if (resp.finished) {
                 showMajorModal({
+                    modalKind: 'closed',
                     title: strMap.modal_title_closed,
                     badgeText: strMap.modal_badge_closed,
                     badgeClass: 'text-bg-danger',
@@ -1263,8 +1314,10 @@ export const init = async(configElementId) => {
                         window.location.href = resp.reviewurl || state.reviewUrl || window.location.href;
                     },
                 });
-            } else if (resp.duplicatesession && !state.overlayOpen) {
+            } else if (resp.duplicatesession && !isBlockingModalActive()) {
+                state.lastMajorEventType = 'duplicate_session';
                 showMajorModal({
+                    modalKind: 'major',
                     title: strMap.modal_title_warning,
                     badgeText: config.maxwarnings > 0
                         ? formatStr(strMap.modal_badge_counter, {current: resp.activecount, max: config.maxwarnings})
@@ -1286,7 +1339,7 @@ export const init = async(configElementId) => {
 
         const hbMs = Math.max(10, Number(config.heartbeatinterval) || 20) * 1000;
         window.setInterval(() => {
-            if (!state.finished) {
+            if (!state.finished && !isBlockingModalActive()) {
                 syncWithServer('', 0, false).then(checkSyncResponse);
             }
         }, hbMs);

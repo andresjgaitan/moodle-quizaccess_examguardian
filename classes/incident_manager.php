@@ -326,14 +326,17 @@ class incident_manager {
         if ($eventtype !== null && $eventtype !== '') {
             $severity = self::get_event_severity($eventtype);
 
-            // Server-side debounce (2 s) for identical eventtype on same attempt.
+            // Server-side debounce (wider cooldown for duplicate_session to prevent rapid cascading strikes).
+            $debounce = ($eventtype === 'duplicate_session')
+                ? max(15, (int) $settings->heartbeatinterval)
+                : self::DEBOUNCE_SECONDS;
             $recentduplicate = $DB->record_exists_select(
                 settings_manager::TABLE_LOG,
                 'attemptid = :attemptid AND eventtype = :eventtype AND timecreated >= :since',
                 [
                     'attemptid' => $attemptid,
                     'eventtype' => $eventtype,
-                    'since' => $now - self::DEBOUNCE_SECONDS,
+                    'since' => $now - $debounce,
                 ]
             );
 

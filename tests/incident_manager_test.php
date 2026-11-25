@@ -393,4 +393,39 @@ final class incident_manager_test extends advanced_testcase {
         $this->assertTrue($hbAstillAlive['duplicatesession']);
         $this->assertEquals(1, $hbAstillAlive['activecount']);
     }
+
+    /**
+     * Test that rapid duplicate_session heartbeats/events within the server cooldown window
+     * count only once and never cascade-close the attempt instantly.
+     */
+    public function test_duplicate_session_cooldown_prevents_rapid_strikes(): void {
+        $this->resetAfterTest();
+
+        $fx = $this->create_attempt_fixture([
+            'examguardian_initialgrace' => 0,
+            'examguardian_maxwarnings' => 3,
+            'examguardian_autoclose' => 1,
+            'examguardian_heartbeatinterval' => 20,
+            'examguardian_detectsession' => 1,
+        ]);
+        $settings = settings_manager::get_effective_settings((int) $fx['quiz']->id);
+
+        // Tab A establishes active session.
+        incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-A', null, null, 1700000100, true);
+
+        // Rapid duplicate_session hits within the 20 s cooldown window must only count ONCE.
+        $r1 = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-B', 'duplicate_session', 0, 1700000105, false);
+        $this->assertEquals(1, $r1['activecount']);
+        $this->assertFalse($r1['finished']);
+
+        $r2 = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-B', 'duplicate_session', 0, 1700000110, false);
+        $this->assertEquals(0, $r2['logid']);
+        $this->assertEquals(1, $r2['activecount']);
+        $this->assertFalse($r2['finished']);
+
+        $r3 = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-B', 'duplicate_session', 0, 1700000115, false);
+        $this->assertEquals(0, $r3['logid']);
+        $this->assertEquals(1, $r3['activecount']);
+        $this->assertFalse($r3['finished']);
+    }
 }

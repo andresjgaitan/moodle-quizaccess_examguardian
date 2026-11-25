@@ -186,6 +186,7 @@ $string['console_warning_title'] = 'Aviso de supervisión del examen';
 
 // Pantalla previa (vista alumno, 100 % sin marca salvo aviso de vista previa docente).
 $string['preflight_title'] = 'Condiciones de supervisión del examen';
+$string['preflight_attention_title'] = 'Atención:';
 $string['preflight_limit_none'] = 'En este cuestionario las incidencias no acumulan penalizaciones ni cierran el intento automáticamente.';
 $string['preflight_limit_warning_only'] = 'Si cometes {$a} incidencias de las listadas previamente, podrás continuar el examen, pero quedará registrado para revisión docente.';
 $string['preflight_limit_autoclose'] = 'Si cometes {$a} incidencias de las listadas previamente, el intento de examen se entregará automáticamente, conservando todas tus respuestas guardadas.';
@@ -195,6 +196,7 @@ $string['preflight_privacy_logging_off'] = 'Aviso de privacidad: El registro de 
 $string['preflight_check_js'] = 'JavaScript y conexión preparados';
 $string['preflight_check_focus'] = 'Ventana del examen activa en primer plano';
 $string['preflight_status_ok'] = 'Correcto';
+$string['preflight_status_failed'] = 'Incorrecto';
 $string['preflight_status_pending'] = 'Pendiente';
 $string['preflight_ack_checkbox'] = 'He leído y comprendido las normas de supervisión y el aviso de información de esta evaluación.';
 $string['preflight_ack_required'] = 'Debes confirmar que has leído las condiciones de la evaluación antes de comenzar.';

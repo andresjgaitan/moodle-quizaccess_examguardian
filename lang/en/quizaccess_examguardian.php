@@ -186,6 +186,7 @@ $string['console_warning_title'] = 'Exam Supervision Notice';
 
 // Preflight screen (student-facing, brand-free except teacher-only preview badge).
 $string['preflight_title'] = 'Exam supervision conditions';
+$string['preflight_attention_title'] = 'Attention:';
 $string['preflight_limit_none'] = 'Incidents do not accumulate penalties or close the attempt automatically in this quiz.';
 $string['preflight_limit_warning_only'] = 'If you commit {$a} of the incidents listed above, you may continue the exam, but it will be flagged for teacher review.';
 $string['preflight_limit_autoclose'] = 'If you commit {$a} of the incidents listed above, your exam attempt will be automatically submitted, keeping all your saved answers.';
@@ -195,6 +196,7 @@ $string['preflight_privacy_logging_off'] = 'Data notice: Incident logging is dis
 $string['preflight_check_js'] = 'JavaScript and connection ready';
 $string['preflight_check_focus'] = 'Exam window active in foreground';
 $string['preflight_status_ok'] = 'Ready';
+$string['preflight_status_failed'] = 'Inactive';
 $string['preflight_status_pending'] = 'Pending';
 $string['preflight_ack_checkbox'] = 'I have read and understood the exam supervision rules and data notice for this assessment.';
 $string['preflight_ack_required'] = 'Please confirm that you have read the assessment conditions before starting.';
