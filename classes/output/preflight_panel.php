@@ -112,6 +112,8 @@ class preflight_panel implements renderable, templatable {
             'privacynote' => $privacynote,
             'check_js_label' => get_string('preflight_check_js', 'quizaccess_examguardian'),
             'check_focus_label' => get_string('preflight_check_focus', 'quizaccess_examguardian'),
+            'checkagents' => !empty($this->settings->detectagents),
+            'check_agents_label' => get_string('preflight_check_agents', 'quizaccess_examguardian'),
             'status_pending' => get_string('preflight_status_pending', 'quizaccess_examguardian'),
             'noscript_warning' => get_string('noscript_warning', 'quizaccess_examguardian'),
             'preview_badge' => get_string('preview_mode_badge', 'quizaccess_examguardian'),

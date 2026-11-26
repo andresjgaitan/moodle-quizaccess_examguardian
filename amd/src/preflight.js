@@ -26,6 +26,7 @@
  */
 
 import * as Str from 'core/str';
+import * as AgentDetector from 'quizaccess_examguardian/agent_detector';
 
 /**
  * Update visual icon, border state, and status badge for a single checklist row.
@@ -75,6 +76,7 @@ export const init = async() => {
     const ackCheckbox = form.querySelector('input[name="examguardian_ack"], #id_examguardian_ack');
     const jsRow = root.querySelector('[data-check="js"]');
     const focusRow = root.querySelector('[data-check="focus"]');
+    const agentsRow = root.querySelector('[data-check="agents"]');
 
     let labels = {ok: 'Ready', failed: 'Inactive', pending: '...'};
     try {
@@ -96,12 +98,16 @@ export const init = async() => {
     const evaluateAll = () => {
         const jsOk = true;
         const focusOk = !document.hidden && windowFocused;
+        const agentsOk = agentsRow ? !AgentDetector.detectAutomationOrAgent().detected : true;
         const ackOk = Boolean(ackCheckbox && ackCheckbox.checked);
 
         updateCheckRow(jsRow, jsOk ? 'ok' : 'failed', labels);
         updateCheckRow(focusRow, focusOk ? 'ok' : 'failed', labels);
+        if (agentsRow) {
+            updateCheckRow(agentsRow, agentsOk ? 'ok' : 'failed', labels);
+        }
 
-        const allReady = jsOk && focusOk && ackOk;
+        const allReady = jsOk && focusOk && agentsOk && ackOk;
         if (submitBtn) {
             submitBtn.disabled = !allReady;
             submitBtn.setAttribute('aria-disabled', allReady ? 'false' : 'true');

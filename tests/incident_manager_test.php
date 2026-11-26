@@ -170,6 +170,7 @@ final class incident_manager_test extends advanced_testcase {
             'examguardian_requirefullscreen' => 0,
             'examguardian_focusgrace' => 10,
             'examguardian_detectoverlays' => 0,
+            'examguardian_detectagents' => 0,
             'examguardian_detectinactivity' => 0,
             'examguardian_detectsession' => 0,
             'examguardian_initialgrace' => 0,
@@ -489,5 +490,36 @@ final class incident_manager_test extends advanced_testcase {
 
         $this->assertTrue($DB->record_exists('quiz_slots', ['quizid' => $singlequiz->id, 'page' => 2]));
         $this->assertFalse(settings_manager::is_single_page_quiz((int) $singlequiz->id));
+    }
+
+    /**
+     * Test that automation_agent is classified as SEVERITY_MAJOR and counts toward active violations.
+     */
+    public function test_automation_agent_event_is_major_and_countable(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+
+        $this->assertTrue(incident_manager::is_valid_event_type('automation_agent'));
+        $this->assertEquals(incident_manager::SEVERITY_MAJOR, incident_manager::get_event_severity('automation_agent'));
+
+        $fx = $this->create_attempt_fixture([
+            'examguardian_initialgrace' => 0,
+            'examguardian_maxwarnings' => 3,
+            'examguardian_autoclose' => 0,
+            'examguardian_detectagents' => 1,
+        ]);
+        $settings = settings_manager::get_effective_settings((int) $fx['quiz']->id);
+
+        $res = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-agent', 'automation_agent', 0, 1700000300);
+        $this->assertEquals(incident_manager::STATUS_ACTIVE, $res['status']);
+        $this->assertEquals(1, $res['activecount']);
+        $this->assertGreaterThan(0, $res['logid']);
+        $this->assertTrue($DB->record_exists(settings_manager::TABLE_LOG, [
+            'id' => $res['logid'],
+            'eventtype' => 'automation_agent',
+            'severity' => incident_manager::SEVERITY_MAJOR,
+            'status' => incident_manager::STATUS_ACTIVE,
+        ]));
     }
 }

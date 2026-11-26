@@ -45,6 +45,7 @@ final class backup_restore_test extends advanced_testcase {
             'examguardian_logincidents' => 1,
             'examguardian_requirefullscreen' => 1,
             'examguardian_detectfocus' => 1,
+            'examguardian_detectagents' => 0,
             'examguardian_focusgrace' => 7,
             'examguardian_inactivityseconds' => 25,
             'examguardian_maxwarnings' => 4,
@@ -75,6 +76,7 @@ final class backup_restore_test extends advanced_testcase {
         $restored = settings_manager::get_quiz_settings((int) $newcm->instance);
         $this->assertNotNull($restored);
         $this->assertEquals(1, (int) $restored->enabled);
+        $this->assertEquals(0, (int) $restored->detectagents);
         $this->assertEquals(7, (int) $restored->focusgrace);
         $this->assertEquals(25, (int) $restored->inactivityseconds);
         $this->assertEquals(4, (int) $restored->maxwarnings);

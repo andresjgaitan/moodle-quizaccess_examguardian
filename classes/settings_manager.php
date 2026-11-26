@@ -65,6 +65,7 @@ class settings_manager {
         'detectprintscreen',
         'detectdevtools',
         'detectoverlays',
+        'detectagents',
         'detectinactivity',
         'inactivityseconds',
         'detectsession',
@@ -94,6 +95,7 @@ class settings_manager {
         'detectprintscreen',
         'detectdevtools',
         'detectoverlays',
+        'detectagents',
         'detectinactivity',
         'detectsession',
         'initialgrace',
@@ -130,6 +132,7 @@ class settings_manager {
                 'detectprintscreen' => 1,
                 'detectdevtools' => 1,
                 'detectoverlays' => 0,
+                'detectagents' => 0,
                 'detectinactivity' => 0,
                 'inactivityseconds' => 15,
                 'detectsession' => 0,
@@ -152,6 +155,7 @@ class settings_manager {
                 'detectprintscreen' => 1,
                 'detectdevtools' => 1,
                 'detectoverlays' => 0,
+                'detectagents' => 1,
                 'detectinactivity' => 1,
                 'inactivityseconds' => 15,
                 'detectsession' => 0,
@@ -174,6 +178,7 @@ class settings_manager {
                 'detectprintscreen' => 1,
                 'detectdevtools' => 1,
                 'detectoverlays' => 1,
+                'detectagents' => 1,
                 'detectinactivity' => 1,
                 'inactivityseconds' => 15,
                 'detectsession' => 1,
@@ -597,6 +602,9 @@ class settings_manager {
         }
         if (!empty($settings->detectoverlays)) {
             $items[] = get_string('rule_summary_overlays', 'quizaccess_examguardian');
+        }
+        if (!empty($settings->detectagents)) {
+            $items[] = get_string('rule_summary_agents', 'quizaccess_examguardian');
         }
         if (!empty($settings->detectinactivity)) {
             $items[] = get_string('rule_summary_inactivity', 'quizaccess_examguardian');

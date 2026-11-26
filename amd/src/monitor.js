@@ -28,8 +28,11 @@
 import Ajax from 'core/ajax';
 import * as Str from 'core/str';
 import Templates from 'core/templates';
+import * as AgentDetector from 'quizaccess_examguardian/agent_detector';
 
 const OVERLAY_COOLDOWN_MS = 8000;
+const AGENT_CHECK_COOLDOWN_MS = 15000;
+const AGENT_CHECK_INTERVAL_MS = 10000;
 const CLIENT_DEBOUNCE_MS = 1800;
 
 /**
@@ -410,6 +413,7 @@ export const init = async(configElementId) => {
         lastActivityAt: Date.now(),
         lastEventTimes: {},
         lastOverlayDetectAt: 0,
+        lastAgentDetectAt: 0,
         consecutiveHeartbeatFails: 0,
         networkAlertShown: false,
         currentLogId: 0,
@@ -456,8 +460,8 @@ export const init = async(configElementId) => {
         'justification_link', 'justification_label', 'justification_placeholder',
         'justification_timer_note', 'justification_art9_note',
         'event_focus_loss', 'event_fullscreen_exit', 'event_copy_cut', 'event_print',
-        'event_printscreen', 'event_devtools', 'event_overlay', 'event_duplicate_session',
-        'event_inactivity',
+        'event_printscreen', 'event_devtools', 'event_overlay', 'event_automation_agent',
+        'event_duplicate_session', 'event_inactivity',
     ];
 
     const strMap = {};
@@ -1370,7 +1374,30 @@ export const init = async(configElementId) => {
         observer.observe(document.body, {childList: true});
     }
 
-    // 10b. Instant same-browser concurrent tab detection via BroadcastChannel (zero false positives when old tab was closed).
+    // 10b. Automated browsers, autonomous AI agents, and runtime JS integrity check.
+    if (config.detectagents) {
+        const integrityBaseline = AgentDetector.createIntegrityBaseline();
+
+        const runAgentIntegrityCheck = () => {
+            if (isBlockingModalActive() || state.isInternalNav) {
+                return;
+            }
+            const now = Date.now();
+            if ((now - state.lastAgentDetectAt) < AGENT_CHECK_COOLDOWN_MS) {
+                return;
+            }
+            const agentResult = AgentDetector.detectAutomationOrAgent();
+            if (agentResult.detected || AgentDetector.isIntegrityTampered(integrityBaseline)) {
+                state.lastAgentDetectAt = now;
+                triggerMajorEvent('automation_agent', 0);
+            }
+        };
+
+        runAgentIntegrityCheck();
+        window.setInterval(runAgentIntegrityCheck, AGENT_CHECK_INTERVAL_MS);
+    }
+
+    // 10c. Instant same-browser concurrent tab detection via BroadcastChannel (zero false positives when old tab was closed).
     if (config.detectsession && typeof window.BroadcastChannel === 'function') {
         try {
             const channel = new window.BroadcastChannel(`examguardian_attempt_${attemptId}`);

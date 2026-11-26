@@ -80,6 +80,7 @@ if ($ADMIN->fulltree) {
         'detectprintscreen',
         'detectdevtools',
         'detectoverlays',
+        'detectagents',
     ];
     foreach ($contentbools as $key) {
         $settings->add(new admin_setting_configcheckbox(
@@ -201,4 +202,19 @@ if ($ADMIN->fulltree) {
             PARAM_TEXT
         ));
     }
+
+    // GDPR automatic data retention & cleanup settings.
+    $settings->add(new admin_setting_heading(
+        'quizaccess_examguardian/retentionheading',
+        get_string('admin_retention_heading', 'quizaccess_examguardian'),
+        get_string('admin_retention_desc', 'quizaccess_examguardian')
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'quizaccess_examguardian/retentiondays',
+        get_string('retentiondays', 'quizaccess_examguardian'),
+        get_string('retentiondays_help', 'quizaccess_examguardian'),
+        '180',
+        PARAM_INT
+    ));
 }

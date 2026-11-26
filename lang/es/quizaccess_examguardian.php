@@ -40,6 +40,11 @@ $string['admin_default_mode_desc'] = 'Modo rápido preseleccionado al crear un n
 $string['admin_defaults_desc'] = 'Los valores configurados aquí sirven únicamente como valores por defecto iniciales para cuestionarios nuevos. Cada docente puede modificarlos libremente en sus cuestionarios.';
 $string['admin_defaults_heading'] = 'Valores por defecto para nuevos cuestionarios';
 $string['admin_messages_bilingual_note'] = 'Deja cualquier mensaje vacío para utilizar automáticamente el texto predeterminado en el idioma activo del alumno (Inglés / Español).';
+$string['admin_retention_heading'] = 'Retención y limpieza automática de datos (RGPD)';
+$string['admin_retention_desc'] = 'Configura el plazo máximo de conservación de los registros de incidencias. La tarea programada de Moodle eliminará automáticamente por lotes los registros que superen este plazo.';
+$string['retentiondays'] = 'Conservar registros de incidencias durante (días)';
+$string['retentiondays_help'] = 'Número de días tras los cuales se eliminarán automáticamente los registros de incidencias y estados de intentos finalizados. Indica 0 para desactivar el borrado automático por antigüedad (los datos seguirán borrándose al eliminar el intento o el examen). Valor por defecto: 180 días.';
+$string['task_cleanup_incidents'] = 'Limpiar registros antiguos de incidencias de ExamGuardian';
 
 // Formulario del cuestionario: cabecera, introducción, interruptor maestro y modos (docente).
 $string['section_header'] = 'Detectores de incidencias en examen - integridad académica (ExamGuardian)';
@@ -103,6 +108,9 @@ $string['detectdevtools_help'] = "Bloquea los atajos habituales de inspección (
 
 $string['detectoverlays'] = 'Detectar paneles flotantes de extensiones (p. ej., asistentes de IA)';
 $string['detectoverlays_help'] = "Oculta y avisa ante paneles flotantes grandes inyectados en la página por extensiones externas (como asistentes de IA).\n\nNo recopila nombres de extensiones ni volcados de la página.\n\nIncumplir esto se contabiliza como incidencia grave.";
+
+$string['detectagents'] = 'Detectar navegadores automatizados y agentes de IA';
+$string['detectagents_help'] = "Detecta señales técnicas de navegadores automatizados (WebDriver, Playwright, Puppeteer, Selenium), agentes autónomos de IA en el navegador o manipulación de funciones del examen durante el intento.\n\nNo recoge huellas del dispositivo, dirección IP ni listado de extensiones personales.\n\nIncumplir esto se contabiliza como incidencia grave.";
 
 // Grupo 2: etiquetas amigables y ayudas con saltos de línea.
 $string['requirefullscreen'] = 'Exigir pantalla completa durante el examen';
@@ -174,6 +182,7 @@ $string['rule_summary_print'] = 'No imprimir ni guardar la página.';
 $string['rule_summary_printscreen'] = 'No realizar capturas de pantalla.';
 $string['rule_summary_devtools'] = 'No utilizar herramientas de inspección del código.';
 $string['rule_summary_overlays'] = 'No utilizar extensiones externas como asistentes de IA.';
+$string['rule_summary_agents'] = 'No utilizar navegadores automatizados ni agentes de IA autónomos para realizar el examen.';
 $string['rule_summary_inactivity'] = 'Existen detectores de inactividad; permanece activo en el examen.';
 $string['rule_summary_session'] = 'No abras el examen en varias pestañas, ventanas o dispositivos a la vez.';
 
@@ -196,6 +205,7 @@ $string['preflight_privacy_logging_on'] = 'Aviso de privacidad: Se guardarán la
 $string['preflight_privacy_logging_off'] = 'Aviso de privacidad: El registro de incidencias está desactivado en este examen. No se guarda ningún dato personal de incidencias en la base de datos de Moodle.';
 $string['preflight_check_js'] = 'JavaScript y conexión preparados';
 $string['preflight_check_focus'] = 'Ventana del examen activa en primer plano';
+$string['preflight_check_agents'] = 'Navegador estándar sin automatización ni agentes de IA';
 $string['preflight_status_ok'] = 'Correcto';
 $string['preflight_status_failed'] = 'Incorrecto';
 $string['preflight_status_pending'] = 'Pendiente';
@@ -260,6 +270,7 @@ $string['event_print'] = 'Intento de impresión o guardado de página';
 $string['event_printscreen'] = 'Tecla Impr Pant detectada';
 $string['event_devtools'] = 'Atajo de inspección del código';
 $string['event_overlay'] = 'Panel flotante externo detectado';
+$string['event_automation_agent'] = 'Navegador automatizado o agente de IA detectado';
 $string['event_duplicate_session'] = 'Sesión duplicada simultánea';
 $string['event_inactivity'] = 'Inactividad prolongada';
 $string['event_right_click'] = 'Clic derecho bloqueado';

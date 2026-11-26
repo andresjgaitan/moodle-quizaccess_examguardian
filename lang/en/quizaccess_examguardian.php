@@ -40,6 +40,11 @@ $string['admin_default_mode_desc'] = 'Default quick mode preselected when creati
 $string['admin_defaults_desc'] = 'Values configured here serve solely as defaults for new quizzes. Teachers retain full freedom to modify any option in their own quizzes.';
 $string['admin_defaults_heading'] = 'Default settings for new quizzes';
 $string['admin_messages_bilingual_note'] = 'Leave any message blank to automatically use the built-in translated text in the student\'s active language (English / Spanish).';
+$string['admin_retention_heading'] = 'Automatic data retention and cleanup (GDPR)';
+$string['admin_retention_desc'] = 'Configure the maximum retention period for incident logs. Moodle\'s scheduled task will automatically delete records older than this period in batches.';
+$string['retentiondays'] = 'Retain incident logs for (days)';
+$string['retentiondays_help'] = 'Number of days after which incident logs and supervision states from finished attempts are automatically deleted. Set to 0 to disable automatic age-based cleanup (data is still deleted when the attempt or exam is deleted). Default: 180 days.';
+$string['task_cleanup_incidents'] = 'Clean up expired ExamGuardian incident logs';
 
 // Quiz settings form: header, intro, master switch, and modes (teacher facing).
 $string['section_header'] = 'Exam incident detectors - academic integrity (ExamGuardian)';
@@ -103,6 +108,9 @@ $string['detectdevtools_help'] = "Blocks common browser inspection shortcuts (F1
 
 $string['detectoverlays'] = 'Detect floating extension panels (e.g. AI assistants)';
 $string['detectoverlays_help'] = "Hides and flags large floating panels injected into the page by third-party browser extensions (such as AI assistants).\n\nDoes not collect extension names or page dumps.\n\nViolating this counts as a major incident.";
+
+$string['detectagents'] = 'Detect automated browsers and AI agents';
+$string['detectagents_help'] = "Detects technical signals of automated browsers (WebDriver, Playwright, Puppeteer, Selenium), autonomous browser AI agents, or tampering with exam functions during the attempt.\n\nDoes not collect device fingerprints, IP addresses, or lists of personal extensions.\n\nViolating this counts as a major incident.";
 
 // Group 2 fields & help.
 $string['requirefullscreen'] = 'Require fullscreen during the exam';
@@ -174,6 +182,7 @@ $string['rule_summary_print'] = 'Do not print or save the page.';
 $string['rule_summary_printscreen'] = 'Do not take screenshots.';
 $string['rule_summary_devtools'] = 'Do not use browser code inspection tools.';
 $string['rule_summary_overlays'] = 'Do not use external extensions such as AI assistants.';
+$string['rule_summary_agents'] = 'Do not use automated browsers or autonomous AI agents to complete the exam.';
 $string['rule_summary_inactivity'] = 'Inactivity detectors are active; stay active during the exam.';
 $string['rule_summary_session'] = 'Do not open the exam in multiple tabs, windows, or devices at once.';
 
@@ -196,6 +205,7 @@ $string['preflight_privacy_logging_on'] = 'Privacy notice: Detected incidents wi
 $string['preflight_privacy_logging_off'] = 'Privacy notice: Incident logging is disabled for this exam. No personal incident records are stored in Moodle\'s database.';
 $string['preflight_check_js'] = 'JavaScript and connection ready';
 $string['preflight_check_focus'] = 'Exam window active in foreground';
+$string['preflight_check_agents'] = 'Standard browser without automation or AI agents';
 $string['preflight_status_ok'] = 'Ready';
 $string['preflight_status_failed'] = 'Inactive';
 $string['preflight_status_pending'] = 'Pending';
@@ -260,6 +270,7 @@ $string['event_print'] = 'Print / Save page attempt';
 $string['event_printscreen'] = 'PrintScreen key detected';
 $string['event_devtools'] = 'Code inspection shortcut';
 $string['event_overlay'] = 'Floating external overlay detected';
+$string['event_automation_agent'] = 'Automated browser or AI agent detected';
 $string['event_duplicate_session'] = 'Simultaneous duplicate session';
 $string['event_inactivity'] = 'Prolonged inactivity';
 $string['event_right_click'] = 'Right-click menu blocked';

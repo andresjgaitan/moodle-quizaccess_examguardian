@@ -58,5 +58,15 @@
             </div>
             <span class="badge text-bg-secondary" data-role="status">{{status_pending}}</span>
         </div>
+
+        {{#checkagents}}
+        <div class="quizaccess-examguardian-check-item" data-check="agents">
+            <div class="d-flex align-items-center gap-2">
+                <span class="quizaccess-examguardian-check-icon" data-role="icon" aria-hidden="true">&#9711;</span>
+                <span>{{check_agents_label}}</span>
+            </div>
+            <span class="badge text-bg-secondary" data-role="status">{{status_pending}}</span>
+        </div>
+        {{/checkagents}}
     </div>
 </div>

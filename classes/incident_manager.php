@@ -72,6 +72,7 @@ class incident_manager {
         'printscreen' => self::SEVERITY_MAJOR,
         'devtools' => self::SEVERITY_MAJOR,
         'overlay' => self::SEVERITY_MAJOR,
+        'automation_agent' => self::SEVERITY_MAJOR,
         'duplicate_session' => self::SEVERITY_MAJOR,
         'inactivity' => self::SEVERITY_MINOR,
         'right_click' => self::SEVERITY_MINOR,

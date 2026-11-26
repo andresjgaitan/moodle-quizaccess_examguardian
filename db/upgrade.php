@@ -60,5 +60,17 @@ function xmldb_quizaccess_examguardian_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026112502, 'quizaccess', 'examguardian');
     }
 
+    if ($oldversion < 2026112601) {
+        $table = new xmldb_table('quizaccess_examguardian');
+        $field = new xmldb_field('detectagents', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1', 'detectoverlays');
+
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+            $DB->set_field('quizaccess_examguardian', 'detectagents', 0, ['profilemode' => 'deterrent']);
+        }
+
+        upgrade_plugin_savepoint(true, 2026112601, 'quizaccess', 'examguardian');
+    }
+
     return true;
 }

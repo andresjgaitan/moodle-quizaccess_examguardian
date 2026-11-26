@@ -316,6 +316,7 @@ class quizaccess_examguardian extends access_rule_base {
             'detectprintscreen' => !empty($this->settings->detectprintscreen),
             'detectdevtools' => !empty($this->settings->detectdevtools),
             'detectoverlays' => !empty($this->settings->detectoverlays),
+            'detectagents' => !empty($this->settings->detectagents),
             'detectinactivity' => !empty($this->settings->detectinactivity),
             'inactivityseconds' => (int) $this->settings->inactivityseconds,
             'detectsession' => !empty($this->settings->detectsession),
@@ -478,6 +479,8 @@ class quizaccess_examguardian extends access_rule_base {
         self::add_bool_field($mform, 'detectprintscreen', (int) $defaults->detectprintscreen);
         self::add_bool_field($mform, 'detectdevtools', (int) $defaults->detectdevtools);
         self::add_bool_field($mform, 'detectoverlays', (int) $defaults->detectoverlays);
+        self::add_bool_field($mform, 'detectagents', (int) $defaults->detectagents);
+        $mform->disabledIf('examguardian_detectagents', 'examguardian_enabled', 'notchecked');
         self::add_accordion_close($mform, true);
 
         // Accordion 2: Exam environment (windows and fullscreen).
