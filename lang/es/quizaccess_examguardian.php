@@ -230,11 +230,13 @@ $string['modal_badge_inactivity'] = 'No contabiliza';
 $string['modal_badge_reentry'] = 'Sin penalización';
 $string['modal_badge_network'] = 'Aviso técnico';
 $string['modal_badge_counter'] = 'Incidencia {$a->current} de {$a->max}';
+$string['modal_badge_limit_exceeded'] = 'Máximo de incidencias';
 
 $string['modal_body_grace'] = 'Hemos detectado una acción fuera de las normas del examen. Esta primera incidencia funciona como aviso de gracia y no cuenta para el límite. Pulsa «Volver al examen» para continuar.';
 $string['modal_body_deterrent'] = 'Recuerda respetar las normas del examen. Este recordatorio no penaliza ni cierra tu intento.';
 $string['modal_body_remaining'] = 'Se ha registrado la incidencia {$a->current} de {$a->max}. Te queda(n) {$a->remaining} oportunidad(es) antes de que el intento se entregue automáticamente conservando tus respuestas guardadas.';
 $string['modal_body_no_autoclose'] = 'Se ha registrado la incidencia {$a->current} de {$a->max}. Tu intento continúa abierto y los docentes podrán revisar esta incidencia.';
+$string['modal_body_limit_reached_no_autoclose'] = 'Has alcanzado el máximo permitido de incidencias. Tu intento continúa abierto, pero el docente podrá revisar el registro de incidencias cometidas para tomar una decisión sobre tu examen.';
 $string['modal_body_closed'] = "Se ha alcanzado el límite de incidencias de integridad académica detectadas para este examen.\n\nTu intento se ha entregado automáticamente conservando todas las respuestas guardadas.\n\nPulsa «Continuar» para ir a la revisión del intento.";
 $string['modal_body_reentry'] = 'Para ver las preguntas del examen, activa el modo de pantalla completa. Iniciar el examen o cambiar de página no cuenta como incidencia.';
 $string['modal_body_network'] = 'No se ha podido comunicar momentáneamente con el servidor de Moodle. Tu intento NO se ha cerrado; comprueba tu conexión y pulsa «Volver al examen».';

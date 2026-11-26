@@ -230,11 +230,13 @@ $string['modal_badge_inactivity'] = 'Does not count';
 $string['modal_badge_reentry'] = 'No penalty';
 $string['modal_badge_network'] = 'Technical notice';
 $string['modal_badge_counter'] = 'Incident {$a->current} of {$a->max}';
+$string['modal_badge_limit_exceeded'] = 'Maximum incidents';
 
 $string['modal_body_grace'] = 'We detected an action outside the exam rules. This first incident works as a grace warning and does not count toward the limit. Click "Return to exam" to continue.';
 $string['modal_body_deterrent'] = 'Please remember to follow the exam rules. This reminder does not penalise or close your attempt.';
 $string['modal_body_remaining'] = 'Incident {$a->current} of {$a->max} recorded. You have {$a->remaining} remaining opportunity/opportunities before the attempt is automatically submitted preserving your saved answers.';
 $string['modal_body_no_autoclose'] = 'Incident {$a->current} of {$a->max} recorded. Your attempt remains open and teachers can review this incident.';
+$string['modal_body_limit_reached_no_autoclose'] = 'You have reached the maximum number of allowed incidents. Your attempt remains open, and the teacher will be able to review the recorded incidents to make a decision about your exam.';
 $string['modal_body_closed'] = "The limit of detected academic integrity incidents for this exam has been reached.\n\nYour attempt has been automatically submitted keeping all your saved answers.\n\nClick \"Continue\" to go to the attempt review page.";
 $string['modal_body_reentry'] = 'To view the exam questions, please activate fullscreen mode. Starting the exam or changing pages does not count as an incident.';
 $string['modal_body_network'] = 'We could not reach the Moodle server for a moment. Your attempt has NOT been closed—please check your internet connection and click "Return to exam".';

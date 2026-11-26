@@ -449,9 +449,9 @@ export const init = async(configElementId) => {
         'modal_title_warning', 'modal_title_grace', 'modal_title_deterrent', 'modal_title_closed',
         'modal_title_inactivity', 'modal_title_fullscreen_reentry', 'modal_title_network',
         'modal_badge_grace', 'modal_badge_deterrent', 'modal_badge_closed', 'modal_badge_inactivity',
-        'modal_badge_reentry', 'modal_badge_network', 'modal_badge_counter',
+        'modal_badge_reentry', 'modal_badge_network', 'modal_badge_counter', 'modal_badge_limit_exceeded',
         'modal_body_grace', 'modal_body_deterrent', 'modal_body_remaining', 'modal_body_no_autoclose',
-        'modal_body_closed', 'modal_body_reentry', 'modal_body_network',
+        'modal_body_limit_reached_no_autoclose', 'modal_body_closed', 'modal_body_reentry', 'modal_body_network',
         'btn_return_test', 'btn_continue_review', 'btn_enter_fullscreen_continue', 'btn_submit_and_return',
         'justification_link', 'justification_label', 'justification_placeholder',
         'justification_timer_note', 'justification_art9_note',
@@ -962,29 +962,40 @@ export const init = async(configElementId) => {
 
             const max = Number(config.maxwarnings) || 0;
             const remaining = max > 0 ? Math.max(0, max - state.activeCount) : -1;
-            const badgeText = max > 0
-                ? formatStr(strMap.modal_badge_counter, {current: state.activeCount, max})
-                : '';
+            const limitReachedNoAutoClose = max > 0 && !config.autoclose && state.activeCount >= max;
 
+            let badgeText = '';
+            let badgeClass = 'text-bg-warning text-dark';
             let bodyText = config.messages.modal || '';
-            if (max > 0 && config.autoclose) {
-                bodyText = formatStr(strMap.modal_body_remaining, {
-                    current: state.activeCount,
-                    max,
-                    remaining,
-                });
-            } else if (max > 0) {
-                bodyText = formatStr(strMap.modal_body_no_autoclose, {
-                    current: state.activeCount,
-                    max,
-                });
+
+            if (limitReachedNoAutoClose) {
+                badgeText = strMap.modal_badge_limit_exceeded;
+                badgeClass = 'text-bg-danger';
+                bodyText = strMap.modal_body_limit_reached_no_autoclose;
+            } else {
+                if (max > 0) {
+                    badgeText = formatStr(strMap.modal_badge_counter, {current: state.activeCount, max});
+                }
+                badgeClass = remaining <= 1 && max > 0 ? 'text-bg-danger' : 'text-bg-warning text-dark';
+                if (max > 0 && config.autoclose) {
+                    bodyText = formatStr(strMap.modal_body_remaining, {
+                        current: state.activeCount,
+                        max,
+                        remaining,
+                    });
+                } else if (max > 0) {
+                    bodyText = formatStr(strMap.modal_body_no_autoclose, {
+                        current: state.activeCount,
+                        max,
+                    });
+                }
             }
 
             await showMajorModal({
                 modalKind: 'major',
                 title: strMap.modal_title_warning,
                 badgeText,
-                badgeClass: remaining <= 1 && max > 0 ? 'text-bg-danger' : 'text-bg-warning text-dark',
+                badgeClass,
                 eventDescription: eventLabel,
                 bodyText,
                 primaryLabel: strMap.btn_return_test,
@@ -1407,15 +1418,22 @@ export const init = async(configElementId) => {
                 });
             } else if (resp.duplicatesession && !isBlockingModalActive()) {
                 state.lastMajorEventType = 'duplicate_session';
+                const max = Number(config.maxwarnings) || 0;
+                const limitReachedNoAutoClose = max > 0 && !config.autoclose && Number(resp.activecount) >= max;
+                const dupBadgeText = limitReachedNoAutoClose
+                    ? strMap.modal_badge_limit_exceeded
+                    : (max > 0 ? formatStr(strMap.modal_badge_counter, {current: resp.activecount, max}) : '');
+                const dupBodyText = limitReachedNoAutoClose
+                    ? strMap.modal_body_limit_reached_no_autoclose
+                    : (config.messages.modal || strMap.event_duplicate_session);
+
                 showMajorModal({
                     modalKind: 'major',
                     title: strMap.modal_title_warning,
-                    badgeText: config.maxwarnings > 0
-                        ? formatStr(strMap.modal_badge_counter, {current: resp.activecount, max: config.maxwarnings})
-                        : '',
+                    badgeText: dupBadgeText,
                     badgeClass: 'text-bg-danger',
                     eventDescription: strMap.event_duplicate_session,
-                    bodyText: config.messages.modal || strMap.event_duplicate_session,
+                    bodyText: dupBodyText,
                     primaryLabel: strMap.btn_return_test,
                     allowJustification: true,
                     logId: resp.logid || 0,
