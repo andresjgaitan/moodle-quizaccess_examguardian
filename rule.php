@@ -305,7 +305,7 @@ class quizaccess_examguardian extends access_rule_base {
             'profilemode' => (string) $this->settings->profilemode,
             'isdeterrent' => ($this->settings->profilemode === settings_manager::MODE_DETERRENT),
             'logincidents' => $logincidents,
-            'requirefullscreen' => !empty($this->settings->requirefullscreen),
+            'requirefullscreen' => !empty($this->settings->requirefullscreen) && ($attemptobj->get_num_pages() <= 1),
             'detectfocus' => !empty($this->settings->detectfocus),
             'focusgrace' => (int) $this->settings->focusgrace,
             'detectcopycut' => !empty($this->settings->detectcopycut),
@@ -491,6 +491,12 @@ class quizaccess_examguardian extends access_rule_base {
         self::add_int_field($mform, 'heartbeatinterval', (int) $defaults->heartbeatinterval);
         $mform->addElement('html', '</div><div class="quizaccess-examguardian-fullwidth-check mt-2 pt-2 border-top">');
         self::add_bool_field($mform, 'requirefullscreen', (int) $defaults->requirefullscreen);
+        $mform->addElement(
+            'html',
+            '<div id="examguardian_requirefullscreen_note" class="small text-muted quizaccess-examguardian-fullscreen-note">'
+            . s(get_string('requirefullscreen_singlepage_note', 'quizaccess_examguardian'))
+            . '</div>'
+        );
         $mform->addElement('html', '</div>');
         self::add_accordion_close($mform, false);
 

@@ -73,8 +73,15 @@ class preflight_panel implements renderable, templatable {
             $this->context
         );
 
+        $rulesettings = clone $this->settings;
+        if (!empty($rulesettings->requirefullscreen) &&
+            !settings_manager::is_single_page_quiz((int) ($rulesettings->quizid ?? 0))
+        ) {
+            $rulesettings->requirefullscreen = 0;
+        }
+
         $rules = [];
-        foreach (settings_manager::build_active_rules_summary($this->settings) as $text) {
+        foreach (settings_manager::build_active_rules_summary($rulesettings) as $text) {
             $rules[] = ['text' => $text];
         }
 

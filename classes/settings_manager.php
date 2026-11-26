@@ -342,7 +342,17 @@ class settings_manager {
             }
         }
 
-        $record = self::normalise_record($record, (int) $quiz->id);
+        // Enforce single-page layout requirement for requirefullscreen on save.
+        $submittedqpp = isset($quiz->questionsperpage) ? (int) $quiz->questionsperpage : null;
+        $issinglepage = ($submittedqpp !== null)
+            ? ($submittedqpp === 0)
+            : self::is_single_page_quiz((int) $quiz->id);
+
+        if ($submittedqpp !== null && $submittedqpp !== 0) {
+            $record->requirefullscreen = 0;
+        }
+
+        $record = self::normalise_record($record, (int) $quiz->id, $issinglepage);
         $record->usermodified = !empty($USER->id) ? (int) $USER->id : 0;
         $record->timemodified = time();
 
@@ -352,6 +362,34 @@ class settings_manager {
         } else {
             $DB->insert_record(self::TABLE_SETTINGS, $record);
         }
+    }
+
+    /**
+     * Determine whether a quiz is configured as a single-page layout (questionsperpage = 0 and no slots on page > 1).
+     *
+     * @param int $quizid
+     * @param int|null $questionsperpage Optional override value (e.g. from submitted form data).
+     * @return bool
+     */
+    public static function is_single_page_quiz(int $quizid, ?int $questionsperpage = null): bool {
+        global $DB;
+
+        if ($questionsperpage === null && $quizid > 0) {
+            $qpp = $DB->get_field('quiz', 'questionsperpage', ['id' => $quizid]);
+            if ($qpp !== false) {
+                $questionsperpage = (int) $qpp;
+            }
+        }
+
+        if ($questionsperpage !== null && $questionsperpage !== 0) {
+            return false;
+        }
+
+        if ($quizid > 0 && $DB->record_exists_select('quiz_slots', 'quizid = :quizid AND page > 1', ['quizid' => $quizid])) {
+            return false;
+        }
+
+        return true;
     }
 
     /**
@@ -406,9 +444,10 @@ class settings_manager {
      *
      * @param stdClass $record
      * @param int $quizid
+     * @param bool|null $singlepage Optional single-page flag (defaults to checking quiz layout when null).
      * @return stdClass
      */
-    public static function normalise_record(stdClass $record, int $quizid): stdClass {
+    public static function normalise_record(stdClass $record, int $quizid, ?bool $singlepage = null): stdClass {
         $defaults = self::get_global_defaults();
         $out = new stdClass();
         $out->quizid = $quizid;
@@ -432,11 +471,8 @@ class settings_manager {
             ? $record->profilemode
             : self::MODE_BALANCED;
 
-        // Detect whether current fine-tuning values match one of the three canonical presets.
-        // Note: logincidents is intentionally independent so toggling it alone does not force "custom" if desired,
-        // or we evaluate exact match on rule parameters (excluding logincidents so users can toggle logging freely
-        // in any mode, while keeping custom if any rule parameter differs).
-        $detected = self::detect_matching_mode($out, $submittedmode);
+        $issingle = $singlepage ?? self::is_single_page_quiz($quizid);
+        $detected = self::detect_matching_mode($out, $submittedmode, $issingle);
         $out->profilemode = $detected;
 
         return $out;
@@ -445,11 +481,19 @@ class settings_manager {
     /**
      * Detect whether the settings match one of the canonical modes (ignoring logincidents which is independent).
      *
+     * On multipage quizzes ($singlepage === false), requirefullscreen is compared against 0 so Balanced and Strict
+     * remain recognised without falsely falling back to "custom".
+     *
      * @param stdClass $settings
      * @param string $submittedmode
+     * @param bool $singlepage
      * @return string
      */
-    public static function detect_matching_mode(stdClass $settings, string $submittedmode = self::MODE_BALANCED): string {
+    public static function detect_matching_mode(
+        stdClass $settings,
+        string $submittedmode = self::MODE_BALANCED,
+        bool $singlepage = true
+    ): string {
         $presets = self::get_mode_presets();
 
         // Check submitted mode first if it is one of the 3 canonical presets.
@@ -467,7 +511,8 @@ class settings_manager {
                     // Logging checkbox is an independent control always visible in any mode.
                     continue;
                 }
-                if ((int) ($settings->$key ?? -1) !== (int) $expected) {
+                $effectiveexpected = ($key === 'requirefullscreen' && !$singlepage) ? 0 : (int) $expected;
+                if ((int) ($settings->$key ?? -1) !== $effectiveexpected) {
                     $matches = false;
                     break;
                 }

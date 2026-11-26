@@ -428,4 +428,66 @@ final class incident_manager_test extends advanced_testcase {
         $this->assertEquals(1, $r3['activecount']);
         $this->assertFalse($r3['finished']);
     }
+
+    /**
+     * Test that requirefullscreen is restricted to single-page quizzes both on save and via is_single_page_quiz().
+     */
+    public function test_requirefullscreen_restricted_to_single_page_quizzes(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $quizgen = $this->getDataGenerator()->get_plugin_generator('mod_quiz');
+
+        $balancedpreset = settings_manager::get_mode_presets()[settings_manager::MODE_BALANCED];
+        $baseform = [
+            'examguardian_enabled' => 1,
+            'examguardian_profilemode' => settings_manager::MODE_BALANCED,
+        ];
+        foreach ($balancedpreset as $key => $val) {
+            $baseform['examguardian_' . $key] = $val;
+        }
+        $baseform['examguardian_requirefullscreen'] = 1;
+
+        // 1. Multipage quiz (questionsperpage = 1): save_quiz_settings MUST force requirefullscreen = 0
+        // while keeping profilemode = balanced (no false fallback to custom).
+        $multiquiz = $quizgen->create_instance([
+            'course' => $course->id,
+            'questionsperpage' => 1,
+        ]);
+        settings_manager::save_quiz_settings((object) array_merge($baseform, [
+            'id' => $multiquiz->id,
+            'questionsperpage' => 1,
+        ]));
+        $multisaved = settings_manager::get_quiz_settings((int) $multiquiz->id);
+        $this->assertEquals(0, (int) $multisaved->requirefullscreen);
+        $this->assertEquals(settings_manager::MODE_BALANCED, $multisaved->profilemode);
+        $this->assertFalse(settings_manager::is_single_page_quiz((int) $multiquiz->id));
+
+        // 2. Single-page quiz (questionsperpage = 0): save_quiz_settings preserves requirefullscreen = 1.
+        $singlequiz = $quizgen->create_instance([
+            'course' => $course->id,
+            'questionsperpage' => 0,
+        ]);
+        settings_manager::save_quiz_settings((object) array_merge($baseform, [
+            'id' => $singlequiz->id,
+            'questionsperpage' => 0,
+        ]));
+        $singlesaved = settings_manager::get_quiz_settings((int) $singlequiz->id);
+        $this->assertEquals(1, (int) $singlesaved->requirefullscreen);
+        $this->assertTrue(settings_manager::is_single_page_quiz((int) $singlequiz->id));
+
+        // 3. Adding a question and manually placing a slot on page 2 causes is_single_page_quiz() to return false.
+        $qgen = $this->getDataGenerator()->get_plugin_generator('core_question');
+        $cat = $qgen->create_question_category();
+        $q1 = $qgen->create_question('shortanswer', null, ['category' => $cat->id]);
+        $q2 = $qgen->create_question('shortanswer', null, ['category' => $cat->id]);
+        quiz_add_quiz_question($q1->id, $singlequiz, 1);
+        quiz_add_quiz_question($q2->id, $singlequiz, 2);
+
+        $this->assertTrue($DB->record_exists('quiz_slots', ['quizid' => $singlequiz->id, 'page' => 2]));
+        $this->assertFalse(settings_manager::is_single_page_quiz((int) $singlequiz->id));
+    }
 }

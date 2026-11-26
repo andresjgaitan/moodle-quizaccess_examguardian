@@ -106,7 +106,8 @@ $string['detectoverlays_help'] = "Oculta y avisa ante paneles flotantes grandes 
 
 // Grupo 2: etiquetas amigables y ayudas con saltos de línea.
 $string['requirefullscreen'] = 'Exigir pantalla completa durante el examen';
-$string['requirefullscreen_help'] = "Solicita al alumno activar pantalla completa al entrar al examen y mantenerla durante el intento.\n\nAl cambiar de página en un examen multipágina se ofrece una reentrada guiada en un clic sin penalización.\n\nIncumplir esto se contabiliza como incidencia grave.";
+$string['requirefullscreen_help'] = "Solo disponible cuando el Esquema del examen muestra todas las preguntas en una página.\n\nSolicita al alumno activar pantalla completa al entrar al examen y mantenerla durante todo el intento.\n\nIncumplir esto se contabiliza como incidencia grave.";
+$string['requirefullscreen_singlepage_note'] = 'Solo disponible si el examen está configurado en Esquema para mostrar todas las preguntas en una página.';
 
 $string['detectfocus'] = 'Detectar si el alumno cambia de ventana o pestaña';
 $string['detectfocus_help'] = "Esta opción obliga al alumno a permanecer con la ventana del examen activa.\n\nUn alumno podría intentar usar otro programa para hacer capturas o consultar información en internet.\n\nIncumplir esto se contabiliza como incidencia grave.";
@@ -165,7 +166,7 @@ $string['view_report_link'] = 'Ver panel de incidencias de ExamGuardian';
 $string['view_historical_report_link'] = 'Ver datos históricos de incidencias de ExamGuardian';
 
 // Resumen dinámico de normas (vista alumno, sin marca).
-$string['rule_summary_fullscreen'] = 'Al entrar al examen se te pedirá activar pantalla completa en un clic y mantenerla activa (con reentrada guiada entre páginas sin penalización).';
+$string['rule_summary_fullscreen'] = 'Al entrar al examen se te pedirá activar pantalla completa en un clic y mantenerla activa durante todo el intento.';
 $string['rule_summary_focus'] = 'Permanecer en la pestaña y ventana del examen. Abrir otra aplicación o cambiar de ventana durante el examen contará como una incidencia grave.';
 $string['rule_summary_content'] = 'No copiar, cortar, abrir el menú contextual ni arrastrar enunciados.';
 $string['rule_summary_paste'] = 'No pegar texto externo en campos de respuesta abierta.';

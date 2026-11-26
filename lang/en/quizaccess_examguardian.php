@@ -106,7 +106,8 @@ $string['detectoverlays_help'] = "Hides and flags large floating panels injected
 
 // Group 2 fields & help.
 $string['requirefullscreen'] = 'Require fullscreen during the exam';
-$string['requirefullscreen_help'] = "Prompts the student to enter fullscreen upon opening the exam and maintain it during the attempt.\n\nNavigating between pages offers a neutral one-click re-entry prompt without penalty.\n\nViolating this counts as a major incident.";
+$string['requirefullscreen_help'] = "Only available when the exam Layout is set to show all questions on one page.\n\nPrompts the student to activate fullscreen upon entering the exam and maintain it throughout the entire attempt.\n\nViolating this counts as a major incident.";
+$string['requirefullscreen_singlepage_note'] = 'Only available when the exam Layout is set to show all questions on one page.';
 
 $string['detectfocus'] = 'Detect if the student switches window or tab';
 $string['detectfocus_help'] = "This option requires the student to keep the exam window active.\n\nA student might try to use another application to take screenshots or look up information on the internet.\n\nViolating this counts as a major incident.";
@@ -165,7 +166,7 @@ $string['view_report_link'] = 'View ExamGuardian incident dashboard';
 $string['view_historical_report_link'] = 'View historical ExamGuardian incident data';
 
 // Dynamic rule summary bullets (student-facing, brand-free).
-$string['rule_summary_fullscreen'] = 'Upon entering the exam, you will be asked to activate fullscreen mode with one click and keep it active (guided re-entry across pages without penalty).';
+$string['rule_summary_fullscreen'] = 'Upon entering the exam, you will be asked to activate fullscreen mode with one click and keep it active throughout the entire attempt.';
 $string['rule_summary_focus'] = 'Stay on the exam tab and window. Opening another application or switching windows during the exam will count as a major incident.';
 $string['rule_summary_content'] = 'Do not copy, cut, open the context menu, or drag question statements.';
 $string['rule_summary_paste'] = 'Do not paste external text into open answer fields.';

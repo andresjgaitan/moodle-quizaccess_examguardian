@@ -75,11 +75,15 @@ const writeFieldValue = (key, value) => {
 /**
  * Determine if current rule fields match one of the canonical presets (ignoring independent logincidents).
  *
+ * When singlePage is false, requirefullscreen is compared against 0 so Balanced and Strict modes remain
+ * recognised on multipage quizzes without falsely switching to "Customised".
+ *
  * @param {Object} presets Map of mode => field values.
  * @param {string} preferredMode Mode to test first.
+ * @param {boolean} singlePage Whether quiz Layout is set to all questions on one page (questionsperpage === '0').
  * @returns {string} Matched mode key or 'custom'.
  */
-const detectMatchingMode = (presets, preferredMode) => {
+const detectMatchingMode = (presets, preferredMode, singlePage = true) => {
     const modes = Object.keys(presets);
     const ordered = preferredMode && presets[preferredMode]
         ? [preferredMode, ...modes.filter((m) => m !== preferredMode)]
@@ -92,7 +96,8 @@ const detectMatchingMode = (presets, preferredMode) => {
             if (key === 'logincidents') {
                 continue;
             }
-            if (readFieldValue(key) !== Number(expected)) {
+            const effectiveExpected = (key === 'requirefullscreen' && !singlePage) ? 0 : Number(expected);
+            if (readFieldValue(key) !== effectiveExpected) {
                 matches = false;
                 break;
             }
@@ -127,13 +132,46 @@ export const init = (containerId) => {
     const modeCards = Array.from(document.querySelectorAll('[data-action="eg-select-mode"]'));
     const customBadge = document.querySelector('[data-region="eg-custom-badge-container"]');
     const volatileWarning = document.querySelector('[data-region="eg-volatile-warning"]');
+    const qppEl = document.getElementById('id_questionsperpage') || document.querySelector('select[name="questionsperpage"]');
+    const fullscreenEl = getFieldElement('requirefullscreen');
 
     if (!enableCheckbox || !bodyRegion || !modeInput) {
         return;
     }
 
+    if (fullscreenEl) {
+        fullscreenEl.setAttribute('aria-describedby', 'examguardian_requirefullscreen_note');
+    }
+
     let hasManualEdits = false;
     let lastBaseMode = modeInput.value && presets[modeInput.value] ? modeInput.value : 'balanced';
+
+    /**
+     * Check whether quiz Layout is configured to display all questions on a single page.
+     *
+     * @returns {boolean}
+     */
+    const isSinglePageLayout = () => !qppEl || String(qppEl.value) === '0';
+
+    /**
+     * Enable or disable the requirefullscreen checkbox depending on Moodle's questionsperpage setting.
+     *
+     * @param {boolean} restorePresetWhenSingle Whether to re-check fullscreen when returning to single-page in balanced/strict.
+     */
+    const syncFullscreenAvailability = (restorePresetWhenSingle = false) => {
+        if (!fullscreenEl) {
+            return;
+        }
+        if (!isSinglePageLayout()) {
+            fullscreenEl.checked = false;
+            fullscreenEl.disabled = true;
+        } else {
+            fullscreenEl.disabled = false;
+            if (restorePresetWhenSingle && (modeInput.value === 'balanced' || modeInput.value === 'strict')) {
+                fullscreenEl.checked = true;
+            }
+        }
+    };
 
     /**
      * Toggle visibility of the settings body when ExamGuardian is enabled/disabled.
@@ -185,9 +223,12 @@ export const init = (containerId) => {
         if (!preset) {
             return;
         }
+        const singlePage = isSinglePageLayout();
         Object.entries(preset).forEach(([key, value]) => {
-            writeFieldValue(key, value);
+            const effectiveValue = (key === 'requirefullscreen' && !singlePage) ? 0 : value;
+            writeFieldValue(key, effectiveValue);
         });
+        syncFullscreenAvailability(false);
         lastBaseMode = mode;
         hasManualEdits = false;
         updateModeUI(mode);
@@ -279,7 +320,7 @@ export const init = (containerId) => {
             if (key === 'logincidents') {
                 return;
             }
-            const matched = detectMatchingMode(presets, lastBaseMode);
+            const matched = detectMatchingMode(presets, lastBaseMode, isSinglePageLayout());
             hasManualEdits = (matched === MODE_CUSTOM);
             if (!hasManualEdits) {
                 lastBaseMode = matched;
@@ -292,12 +333,25 @@ export const init = (containerId) => {
         }
     });
 
+    if (qppEl) {
+        qppEl.addEventListener('change', () => {
+            syncFullscreenAvailability(true);
+            const matched = detectMatchingMode(presets, lastBaseMode, isSinglePageLayout());
+            hasManualEdits = (matched === MODE_CUSTOM);
+            if (!hasManualEdits) {
+                lastBaseMode = matched;
+            }
+            updateModeUI(matched);
+        });
+    }
+
     enableCheckbox.addEventListener('change', syncEnabledVisibility);
 
     // Initial state sync on page load.
     syncEnabledVisibility();
+    syncFullscreenAvailability(false);
     syncVolatileWarning();
-    const initialDetected = detectMatchingMode(presets, modeInput.value);
+    const initialDetected = detectMatchingMode(presets, modeInput.value, isSinglePageLayout());
     hasManualEdits = (initialDetected === MODE_CUSTOM);
     if (!hasManualEdits) {
         lastBaseMode = initialDetected;
