@@ -39,7 +39,7 @@ class backup_quizaccess_examguardian_subplugin extends backup_mod_quiz_access_su
     /**
      * Define backup structure for per-quiz ExamGuardian settings.
      *
-     * @return backup_subplugin_element
+     * @return backup_subplugin_element Subplugin XML structure element for quiz settings.
      */
     protected function define_quiz_subplugin_structure() {
         $subplugin = $this->get_subplugin_element();
@@ -65,7 +65,7 @@ class backup_quizaccess_examguardian_subplugin extends backup_mod_quiz_access_su
     /**
      * Define backup structure for per-attempt supervision state and incident logs (when userinfo is included).
      *
-     * @return backup_subplugin_element
+     * @return backup_subplugin_element Subplugin XML structure element for attempt data.
      */
     protected function define_attempt_subplugin_structure() {
         $subplugin = $this->get_subplugin_element();

@@ -222,13 +222,16 @@ final class incident_manager_test extends advanced_testcase {
     }
 
     /**
-     * Test CSV formula injection neutralisation.
+     * Test CSV formula injection neutralisation including leading whitespace, pipes, and multi-line formulas (SEC-09).
      */
     public function test_csv_injection_sanitisation(): void {
         $this->assertEquals("'=CMD()", incident_manager::sanitize_csv_cell('=CMD()'));
         $this->assertEquals("'+1+2", incident_manager::sanitize_csv_cell('+1+2'));
         $this->assertEquals("'-2+3", incident_manager::sanitize_csv_cell('-2+3'));
         $this->assertEquals("'@SUM(A1)", incident_manager::sanitize_csv_cell('@SUM(A1)'));
+        $this->assertEquals("'|calc", incident_manager::sanitize_csv_cell('|calc'));
+        $this->assertEquals("'  =CMD()", incident_manager::sanitize_csv_cell('  =CMD()'));
+        $this->assertEquals("Line1\n'+1+1", incident_manager::sanitize_csv_cell("Line1\n+1+1"));
         $this->assertEquals('Normal text', incident_manager::sanitize_csv_cell('Normal text'));
     }
 
@@ -242,11 +245,14 @@ final class incident_manager_test extends advanced_testcase {
 
         $fx = $this->create_attempt_fixture([
             'examguardian_autoclose' => 0,
+            'examguardian_initialgrace' => 0,
         ]);
         $settings = settings_manager::get_effective_settings((int) $fx['quiz']->id);
         $attemptid = $fx['attemptobj']->get_attemptid();
 
-        incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-del', 'inactivity', 20, 1700000100);
+        $res = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-del', 'inactivity', 20, 1700000100);
+        $this->assertEquals(incident_manager::STATUS_ACTIVE, $res['status']);
+        $this->assertEquals(1, $res['activecount']);
         $this->assertEquals(1, $DB->count_records(settings_manager::TABLE_LOG, ['attemptid' => $attemptid]));
         $this->assertEquals(1, $DB->count_records(settings_manager::TABLE_STATE, ['attemptid' => $attemptid]));
 
@@ -521,5 +527,292 @@ final class incident_manager_test extends advanced_testcase {
             'severity' => incident_manager::SEVERITY_MAJOR,
             'status' => incident_manager::STATUS_ACTIVE,
         ]));
+    }
+
+    /**
+     * Test per-quiz retentiondays form validation (rejecting negative / out-of-range values),
+     * global default inheritance, and independence from the 3 quick profile modes.
+     */
+    public function test_retentiondays_validation_inheritance_and_mode_independence(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/quiz/accessrule/examguardian/rule.php');
+        require_once($CFG->dirroot . '/mod/quiz/mod_form.php');
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        // 1. Global retentiondays inheritance for new quizzes.
+        set_config('retentiondays', 730, 'quizaccess_examguardian');
+        $defaults = settings_manager::get_global_defaults();
+        $this->assertSame(730, (int) $defaults->retentiondays);
+
+        // 2. Form validation rejects negative and out-of-range values, accepts 0 and 1460.
+        $mockform = $this->createMock(\mod_quiz_mod_form::class);
+        $validbase = [
+            'examguardian_enabled' => 1,
+            'examguardian_logincidents' => 1,
+            'examguardian_focusgrace' => 5,
+            'examguardian_inactivityseconds' => 15,
+            'examguardian_heartbeatinterval' => 20,
+            'examguardian_maxwarnings' => 5,
+        ];
+
+        $errneg = \quizaccess_examguardian::validate_settings_form_fields(
+            [],
+            array_merge($validbase, ['examguardian_retentiondays' => -1]),
+            [],
+            $mockform
+        );
+        $this->assertArrayHasKey('examguardian_retentiondays_group', $errneg);
+
+        $errover = \quizaccess_examguardian::validate_settings_form_fields(
+            [],
+            array_merge($validbase, ['examguardian_retentiondays' => settings_manager::MAX_RETENTION_DAYS + 1]),
+            [],
+            $mockform
+        );
+        $this->assertArrayHasKey('examguardian_retentiondays_group', $errover);
+
+        $errzero = \quizaccess_examguardian::validate_settings_form_fields(
+            [],
+            array_merge($validbase, ['examguardian_retentiondays' => 0]),
+            [],
+            $mockform
+        );
+        $this->assertEmpty($errzero);
+
+        $errfundae = \quizaccess_examguardian::validate_settings_form_fields(
+            [],
+            array_merge($validbase, ['examguardian_retentiondays' => 1460]),
+            [],
+            $mockform
+        );
+        $this->assertEmpty($errfundae);
+
+        // 3. Changing retentiondays NEVER causes Balanced/Strict/Deterrent modes to fall back to "custom".
+        $course = $this->getDataGenerator()->create_course();
+        $quizgen = $this->getDataGenerator()->get_plugin_generator('mod_quiz');
+        $quiz = $quizgen->create_instance(['course' => $course->id, 'questionsperpage' => 0]);
+
+        $balancedpreset = settings_manager::get_mode_presets()[settings_manager::MODE_BALANCED];
+        $this->assertArrayNotHasKey('retentiondays', $balancedpreset);
+
+        $save = ['id' => $quiz->id, 'examguardian_enabled' => 1, 'examguardian_profilemode' => settings_manager::MODE_BALANCED];
+        foreach ($balancedpreset as $key => $val) {
+            $save['examguardian_' . $key] = $val;
+        }
+        $save['examguardian_retentiondays'] = 1460;
+        settings_manager::save_quiz_settings((object) $save);
+
+        $saved = settings_manager::get_quiz_settings((int) $quiz->id);
+        $this->assertSame(1460, (int) $saved->retentiondays);
+        $this->assertSame(settings_manager::MODE_BALANCED, $saved->profilemode);
+    }
+
+    /**
+     * Test that limit-reached notifications target ONLY enrolled teachers sharing the student's group,
+     * never managers, site admins, or teachers from other groups, and never fire when logincidents = 0
+     * (SEC-02 / GDPR-02 / GDPR-07).
+     */
+    public function test_group_scoped_notifications_exclude_managers_and_other_groups(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course(['groupmode' => SEPARATEGROUPS]);
+        $groupa = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
+        $groupb = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
+
+        $student = $this->getDataGenerator()->create_user();
+        $tutora = $this->getDataGenerator()->create_user();
+        $tutorb = $this->getDataGenerator()->create_user();
+        $manager = $this->getDataGenerator()->create_user();
+
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $this->getDataGenerator()->enrol_user($tutora->id, $course->id, 'teacher');
+        $this->getDataGenerator()->enrol_user($tutorb->id, $course->id, 'editingteacher');
+        $this->getDataGenerator()->enrol_user($manager->id, $course->id, 'manager');
+
+        // Also assign manager at course category level to verify non-enrolled managers never receive alerts.
+        $catctx = \context_coursecat::instance($course->category);
+        $managerroleid = $DB->get_field('role', 'id', ['shortname' => 'manager'], MUST_EXIST);
+        role_assign($managerroleid, $manager->id, $catctx->id);
+
+        groups_add_member($groupa->id, $student->id);
+        groups_add_member($groupa->id, $tutora->id);
+        groups_add_member($groupb->id, $tutorb->id);
+
+        $quizgen = $this->getDataGenerator()->get_plugin_generator('mod_quiz');
+        $quiz = $quizgen->create_instance([
+            'course' => $course->id,
+            'questionsperpage' => 0,
+            'grade' => 10.0,
+            'sumgrades' => 1,
+        ]);
+        $qgen = $this->getDataGenerator()->get_plugin_generator('core_question');
+        $cat = $qgen->create_question_category();
+        $saq = $qgen->create_question('shortanswer', null, ['category' => $cat->id]);
+        quiz_add_quiz_question($saq->id, $quiz);
+
+        settings_manager::save_quiz_settings((object) [
+            'id' => $quiz->id,
+            'examguardian_enabled' => 1,
+            'examguardian_profilemode' => settings_manager::MODE_BALANCED,
+            'examguardian_logincidents' => 1,
+            'examguardian_initialgrace' => 0,
+            'examguardian_maxwarnings' => 1,
+            'examguardian_autoclose' => 0,
+            'examguardian_notifyteacher' => 1,
+        ]);
+        $settings = settings_manager::get_effective_settings((int) $quiz->id);
+
+        $att = quiz_prepare_and_start_new_attempt(
+            quiz_settings::create($quiz->id, $student->id),
+            1,
+            null,
+            false,
+            [],
+            [],
+            $student->id,
+            1700000100
+        );
+        $attemptobj = quiz_attempt::create($att->id);
+
+        $sink = $this->redirectMessages();
+        incident_manager::sync_attempt($attemptobj, $settings, 'tab-ga', 'focus_loss', 5, 1700000110);
+        $messages = $sink->get_messages();
+        $sink->close();
+
+        $this->assertCount(1, $messages);
+        $this->assertEquals((int) $tutora->id, (int) reset($messages)->useridto);
+
+        // When logincidents = 0, notify_teachers_limit_reached must send 0 messages (GDPR-07).
+        settings_manager::save_quiz_settings((object) [
+            'id' => $quiz->id,
+            'examguardian_enabled' => 1,
+            'examguardian_profilemode' => settings_manager::MODE_BALANCED,
+            'examguardian_logincidents' => 0,
+            'examguardian_notifyteacher' => 1,
+        ]);
+        $sink2 = $this->redirectMessages();
+        incident_manager::notify_teachers_limit_reached($attemptobj, 1, 1, false);
+        $this->assertCount(0, $sink2->get_messages());
+        $sink2->close();
+    }
+
+    /**
+     * Test course_reset_ended observer cleans up incident logs/states when reset_quiz_attempts is enabled
+     * while preserving per-quiz ExamGuardian configuration (GDPR-05).
+     */
+    public function test_course_reset_observer_cleans_logs_and_preserves_settings(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $fx = $this->create_attempt_fixture(['examguardian_autoclose' => 0]);
+        $settings = settings_manager::get_effective_settings((int) $fx['quiz']->id);
+
+        incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-rst', 'focus_loss', 5, 1700000100);
+        $this->assertEquals(1, $DB->count_records(settings_manager::TABLE_LOG, ['quizid' => $fx['quiz']->id]));
+        $this->assertEquals(1, $DB->count_records(settings_manager::TABLE_STATE, ['quizid' => $fx['quiz']->id]));
+
+        $coursecontext = \context_course::instance($fx['quiz']->course);
+
+        // Reset WITHOUT reset_quiz_attempts -> records must remain untouched.
+        $noresetevent = \core\event\course_reset_ended::create([
+            'context' => $coursecontext,
+            'courseid' => $fx['quiz']->course,
+            'other' => ['reset_options' => ['reset_quiz_attempts' => 0]],
+        ]);
+        observer::course_reset_ended($noresetevent);
+        $this->assertEquals(1, $DB->count_records(settings_manager::TABLE_LOG, ['quizid' => $fx['quiz']->id]));
+
+        // Reset WITH reset_quiz_attempts -> logs & states purged, settings preserved.
+        $resetevent = \core\event\course_reset_ended::create([
+            'context' => $coursecontext,
+            'courseid' => $fx['quiz']->course,
+            'other' => ['reset_options' => ['reset_quiz_attempts' => 1]],
+        ]);
+        observer::course_reset_ended($resetevent);
+        $this->assertEquals(0, $DB->count_records(settings_manager::TABLE_LOG, ['quizid' => $fx['quiz']->id]));
+        $this->assertEquals(0, $DB->count_records(settings_manager::TABLE_STATE, ['quizid' => $fx['quiz']->id]));
+        $this->assertTrue($DB->record_exists(settings_manager::TABLE_SETTINGS, ['quizid' => $fx['quiz']->id]));
+    }
+
+    /**
+     * Test hook_callbacks print notice injection, preflight_panel dynamic GDPR retention notice,
+     * report_page flags, and enabled=0 non-regression (QA-14 / GDPR-04 / ACC-12).
+     */
+    public function test_hooks_panels_and_disabled_quiz_non_regression(): void {
+        global $CFG, $PAGE;
+        require_once($CFG->dirroot . '/mod/quiz/accessrule/examguardian/rule.php');
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_user();
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+
+        $quizgen = $this->getDataGenerator()->get_plugin_generator('mod_quiz');
+        $quiz = $quizgen->create_instance(['course' => $course->id, 'questionsperpage' => 0]);
+
+        // 1. Disabled quiz without historical data -> rule::make returns null for student and teacher.
+        settings_manager::save_quiz_settings((object) [
+            'id' => $quiz->id,
+            'examguardian_enabled' => 0,
+        ]);
+        $this->setUser($student);
+        $this->assertNull(\quizaccess_examguardian::make(quiz_settings::create($quiz->id, $student->id), time(), false));
+        $this->setUser($teacher);
+        $this->assertNull(\quizaccess_examguardian::make(quiz_settings::create($quiz->id, $teacher->id), time(), false));
+
+        // 2. preflight_panel dynamic retention notice (1460 days vs 0).
+        $context = \context_module::instance($quiz->cmid);
+        $PAGE->set_url('/mod/quiz/view.php', ['id' => $quiz->cmid]);
+        $PAGE->set_context($context);
+        $renderer = $PAGE->get_renderer('core');
+
+        $settings = settings_manager::get_global_defaults();
+        $settings->quizid = $quiz->id;
+        $settings->logincidents = 1;
+        $settings->initialgrace = 1;
+        $settings->retentiondays = 1460;
+
+        $panel = new \quizaccess_examguardian\output\preflight_panel($settings, $context, false);
+        $exported = $panel->export_for_template($renderer);
+        $this->assertStringContainsString('1460', $exported->privacynote);
+        $this->assertTrue($exported->initialgrace);
+
+        $settings->retentiondays = 0;
+        $panel0 = new \quizaccess_examguardian\output\preflight_panel($settings, $context, false);
+        $exported0 = $panel0->export_for_template($renderer);
+        $this->assertStringNotContainsString('1460', $exported0->privacynote);
+
+        // 3. report_page exports canexport, canpurge, and unified honestyparagraphs.
+        $reportpage = new \quizaccess_examguardian\output\report_page(
+            (int) $quiz->cmid,
+            (int) $quiz->id,
+            $settings,
+            true,
+            'violations',
+            'DESC',
+            true,
+            false
+        );
+        $repdata = $reportpage->export_for_template($renderer);
+        $this->assertTrue($repdata->canexport);
+        $this->assertFalse($repdata->canpurge);
+        $this->assertNotEmpty($repdata->honestyparagraphs);
+
+        // 4. hook_callbacks injects localised print-disabled notice when detectprint is active.
+        hook_callbacks::set_monitor_config(['detectprint' => true, 'attemptid' => 1]);
+        $hook = new \core\hook\output\before_standard_top_of_body_html_generation($renderer);
+        hook_callbacks::before_top_of_body_html($hook);
+        $html = $hook->get_output();
+        $this->assertStringContainsString('quizaccess-examguardian-print-notice', $html);
+        $this->assertStringContainsString(get_string('print_disabled_notice', 'quizaccess_examguardian'), $html);
     }
 }

@@ -42,7 +42,7 @@ class hook_callbacks {
      *
      * Avoids exceeding Moodle's 1024-byte argument limit in js_call_amd() and avoids exposing global JS state on window.
      *
-     * @param array<string, mixed> $config
+     * @param array<string, mixed> $config Monitor configuration array serialised to data-config.
      * @return void
      */
     public static function set_monitor_config(array $config): void {
@@ -52,7 +52,7 @@ class hook_callbacks {
     /**
      * Flag that a discreet teacher preview notice should be displayed at top of body on the current request.
      *
-     * @param bool $show
+     * @param bool $show True to show the preview notice banner.
      * @return void
      */
     public static function set_preview_notice(bool $show): void {
@@ -65,8 +65,9 @@ class hook_callbacks {
      * Visible to teachers/managers with viewreports capability whenever ExamGuardian is enabled
      * on the quiz OR historical incident records still exist for the quiz.
      *
-     * @param secondary_extend $hook
+     * @param secondary_extend $hook Moodle secondary navigation hook instance.
      * @return void
+     * @throws \dml_exception If checking quiz settings or historical data fails.
      */
     public static function extend_secondary_navigation(secondary_extend $hook): void {
         global $PAGE;
@@ -104,9 +105,10 @@ class hook_callbacks {
     }
 
     /**
-     * Render the hidden monitor configuration container, <noscript> warning, or teacher preview banner at top of body.
+     * Render the hidden monitor configuration container, <noscript> warning, localised print-disabled notice,
+     * or teacher preview banner at top of body.
      *
-     * @param before_standard_top_of_body_html_generation $hook
+     * @param before_standard_top_of_body_html_generation $hook Top-of-body output hook instance.
      * @return void
      */
     public static function before_top_of_body_html(before_standard_top_of_body_html_generation $hook): void {
@@ -139,12 +141,22 @@ class hook_callbacks {
             ['role' => 'alert']
         ) . '</noscript>';
 
+        $printnotice = '';
+        if (!empty($config['detectprint']) || !empty($config['reviewonly'])) {
+            // Localised print-only notice replacing hardcoded English CSS content (ACC-12 / QA-05).
+            $printnotice = html_writer::div(
+                get_string('print_disabled_notice', 'quizaccess_examguardian'),
+                'd-none d-print-block quizaccess-examguardian-print-notice',
+                ['role' => 'note']
+            );
+        }
+
         $datael = html_writer::div('', '', [
             'id' => 'quizaccess-examguardian-monitor-data',
             'hidden' => 'hidden',
             'data-config' => $json,
         ]);
 
-        $hook->add_html($noscript . $datael);
+        $hook->add_html($noscript . $printnotice . $datael);
     }
 }

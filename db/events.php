@@ -29,4 +29,8 @@ $observers = [
         'eventname' => '\mod_quiz\event\attempt_deleted',
         'callback' => '\quizaccess_examguardian\observer::attempt_deleted',
     ],
+    [
+        'eventname' => '\core\event\course_reset_ended',
+        'callback' => '\quizaccess_examguardian\observer::course_reset_ended',
+    ],
 ];

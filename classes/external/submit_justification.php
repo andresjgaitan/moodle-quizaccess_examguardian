@@ -35,9 +35,9 @@ use quizaccess_examguardian\settings_manager;
 class submit_justification extends external_api {
 
     /**
-     * Define input parameters.
+     * Define input parameters for the submit_justification external function.
      *
-     * @return external_function_parameters
+     * @return external_function_parameters Parameter definition.
      */
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
@@ -47,11 +47,17 @@ class submit_justification extends external_api {
     }
 
     /**
-     * Save student justification after validating ownership and module context.
+     * Save student justification after validating attempt capability, ownership, and immutability rules.
      *
-     * @param int $logid
-     * @param string $justification
-     * @return array<string, mixed>
+     * Avoids existence oracles by throwing uniform nopermissions errors when the log does not exist
+     * or is not owned by the current user (SEC-08).
+     *
+     * @param int $logid Incident log ID.
+     * @param string $justification Brief plain-text explanation (truncated to 300 chars).
+     * @return array<string, mixed> Result payload with ok flag, logid, and savedlength.
+     * @throws moodle_exception If the log is not accessible, not owned by the student, or already locked.
+     * @throws \required_capability_exception If the user lacks mod/quiz:attempt.
+     * @throws \dml_exception If a database read or update fails.
      */
     public static function execute(int $logid, string $justification): array {
         global $DB, $USER;
@@ -61,14 +67,19 @@ class submit_justification extends external_api {
             'justification' => $justification,
         ]);
 
-        $log = $DB->get_record(settings_manager::TABLE_LOG, ['id' => $params['logid']], '*', MUST_EXIST);
-        $cm = get_coursemodule_from_instance('quiz', (int) $log->quizid, 0, false, MUST_EXIST);
-        $context = context_module::instance($cm->id);
-        self::validate_context($context);
-
-        if ((int) $log->userid !== (int) $USER->id) {
+        $log = $DB->get_record(settings_manager::TABLE_LOG, ['id' => $params['logid']]);
+        if (!$log || (int) $log->userid !== (int) $USER->id) {
             throw new moodle_exception('nopermissions', 'error', '', 'submit justification');
         }
+
+        $cm = get_coursemodule_from_instance('quiz', (int) $log->quizid, 0, false, IGNORE_MISSING);
+        if (!$cm) {
+            throw new moodle_exception('nopermissions', 'error', '', 'submit justification');
+        }
+
+        $context = context_module::instance($cm->id);
+        self::validate_context($context);
+        require_capability('mod/quiz:attempt', $context);
 
         $updated = incident_manager::submit_justification((int) $log->id, (int) $USER->id, $params['justification']);
 
@@ -80,9 +91,9 @@ class submit_justification extends external_api {
     }
 
     /**
-     * Define return structure.
+     * Define return structure for the submit_justification external function.
      *
-     * @return external_single_structure
+     * @return external_single_structure Return schema definition.
      */
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([

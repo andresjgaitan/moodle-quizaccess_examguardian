@@ -21,6 +21,7 @@ use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
+use moodle_exception;
 use quizaccess_examguardian\incident_manager;
 use quizaccess_examguardian\settings_manager;
 
@@ -34,9 +35,9 @@ use quizaccess_examguardian\settings_manager;
 class cancel_incident extends external_api {
 
     /**
-     * Define input parameters.
+     * Define input parameters for the cancel_incident external function.
      *
-     * @return external_function_parameters
+     * @return external_function_parameters Parameter definition.
      */
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
@@ -45,10 +46,16 @@ class cancel_incident extends external_api {
     }
 
     /**
-     * Cancel an active violation after verifying teacher manageincidents capability in module context.
+     * Cancel an active violation after verifying manageincidents capability and Separate Groups isolation.
      *
-     * @param int $logid
-     * @return array<string, mixed>
+     * Avoids existence oracles by throwing uniform nopermissions errors when the log does not exist
+     * or belongs to a student outside the teacher's allowed groups.
+     *
+     * @param int $logid Incident log ID to cancel.
+     * @return array<string, mixed> Cancellation result payload including refreshed violation count.
+     * @throws moodle_exception If the log is not accessible, not permitted by group mode, or invalid.
+     * @throws \required_capability_exception If the user lacks quizaccess/examguardian:manageincidents.
+     * @throws \dml_exception If a database query or update fails.
      */
     public static function execute(int $logid): array {
         global $DB, $USER;
@@ -57,11 +64,28 @@ class cancel_incident extends external_api {
             'logid' => $logid,
         ]);
 
-        $log = $DB->get_record(settings_manager::TABLE_LOG, ['id' => $params['logid']], '*', MUST_EXIST);
-        $cm = get_coursemodule_from_instance('quiz', (int) $log->quizid, 0, false, MUST_EXIST);
+        $log = $DB->get_record(settings_manager::TABLE_LOG, ['id' => $params['logid']]);
+        if (!$log) {
+            throw new moodle_exception('nopermissions', 'error', '', 'cancel incident');
+        }
+
+        $cm = get_coursemodule_from_instance('quiz', (int) $log->quizid, 0, false, IGNORE_MISSING);
+        if (!$cm) {
+            throw new moodle_exception('nopermissions', 'error', '', 'cancel incident');
+        }
+
+        $course = $DB->get_record('course', ['id' => (int) $cm->course]);
+        if (!$course) {
+            throw new moodle_exception('nopermissions', 'error', '', 'cancel incident');
+        }
+
         $context = context_module::instance($cm->id);
         self::validate_context($context);
         require_capability('quizaccess/examguardian:manageincidents', $context);
+
+        if (!incident_manager::can_teacher_access_student($course, $cm, $context, (int) $USER->id, (int) $log->userid)) {
+            throw new moodle_exception('nopermissions', 'error', '', 'cancel incident');
+        }
 
         $result = incident_manager::cancel_incident((int) $log->id, (int) $USER->id);
         $settings = settings_manager::get_effective_settings((int) $log->quizid);
@@ -85,9 +109,9 @@ class cancel_incident extends external_api {
     }
 
     /**
-     * Define return structure.
+     * Define return structure for the cancel_incident external function.
      *
-     * @return external_single_structure
+     * @return external_single_structure Return schema definition.
      */
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([

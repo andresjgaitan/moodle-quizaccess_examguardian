@@ -9,44 +9,62 @@
     @template quizaccess_examguardian/form_mode_selector
 
     Quick profile mode selector cards for ExamGuardian inside mod_quiz_mod_form.
+
+    Example context (json):
+    {
+        "modeintro": "Choose one of the three preset modes below, or adjust each option manually.",
+        "selectlabel": "Supervision mode",
+        "presetsjson": "{}",
+        "custombadge": "Customised",
+        "modes": [
+            {
+                "key": "balanced",
+                "title": "Balanced Mode",
+                "subtitle": "Key detectors with margin and teacher alert if the limit is reached",
+                "help": "Includes the main detectors and a courtesy margin.",
+                "helparialabel": "Help about Balanced Mode",
+                "recommended": true,
+                "recommendedlabel": "Recommended"
+            }
+        ]
+    }
 }}
 <div id="quizaccess-examguardian-mode-wrapper"
      class="mb-3 quizaccess-examguardian-mode-wrapper"
      data-region="eg-mode-wrapper"
      data-presets="{{presetsjson}}">
     <p class="text-muted small mb-2">{{modeintro}}</p>
-    <p class="form-label fw-semibold mb-2">{{selectlabel}}</p>
-    <div class="quizaccess-examguardian-mode-grid" role="radiogroup" aria-label="{{selectlabel}}">
+    <p class="form-label fw-semibold mb-2" id="eg-mode-selector-label">{{selectlabel}}</p>
+    <div class="quizaccess-examguardian-mode-grid" role="group" aria-labelledby="eg-mode-selector-label">
         {{#modes}}
-        <div class="quizaccess-examguardian-mode-card"
-             role="radio"
-             tabindex="0"
-             aria-checked="false"
-             data-action="eg-select-mode"
-             data-mode="{{key}}">
-            <div class="quizaccess-examguardian-mode-header">
+        <div class="quizaccess-examguardian-mode-card" data-region="eg-mode-card" data-mode="{{key}}">
+            <button type="button"
+                    class="quizaccess-examguardian-mode-select"
+                    data-action="eg-select-mode"
+                    data-mode="{{key}}"
+                    aria-pressed="false">
                 <span class="quizaccess-examguardian-mode-title">
                     {{title}}
                     {{#recommended}}
                     <span class="badge text-bg-primary ms-1">{{recommendedlabel}}</span>
                     {{/recommended}}
                 </span>
-                <button type="button"
-                        class="btn btn-link p-0 quizaccess-examguardian-mode-help"
-                        data-action="eg-mode-help"
-                        data-bs-toggle="popover"
-                        data-bs-trigger="click hover focus"
-                        data-bs-placement="top"
-                        data-bs-content="{{help}}"
-                        aria-label="{{help}}">
-                    {{#pix}}help, core{{/pix}}
-                </button>
-            </div>
-            <span class="quizaccess-examguardian-mode-subtitle">{{subtitle}}</span>
+                <span class="quizaccess-examguardian-mode-subtitle">{{subtitle}}</span>
+            </button>
+            <button type="button"
+                    class="btn btn-link p-0 quizaccess-examguardian-mode-help"
+                    data-action="eg-mode-help"
+                    data-help-content="{{help}}"
+                    aria-expanded="false"
+                    aria-label="{{helparialabel}}">
+                {{#pix}}help, core{{/pix}}
+            </button>
         </div>
         {{/modes}}
     </div>
     <div class="mt-2 d-none" data-region="eg-custom-badge-container" aria-live="polite">
-        <span class="badge text-bg-warning text-dark">&#9998; {{custombadge}}</span>
+        <span class="badge text-bg-warning text-dark">
+            <span aria-hidden="true">&#9998;</span> {{custombadge}}
+        </span>
     </div>
 </div>

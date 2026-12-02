@@ -14,11 +14,11 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Preflight automated technical checklist and start button gating.
+ * Preflight automated technical checklist, wide modal enhancement, accessible check help popovers,
+ * and start button gating.
  *
  * Keeps the "Start attempt" button disabled until JS/connection check, active window focus check,
- * and reading acknowledgement checkbox are all satisfied. Immediately reflects focus loss with a
- * visible error state ("Incorrecto" / "Inactive") and restores green check when focus returns.
+ * optional automation/agent check, and reading acknowledgement checkbox are all satisfied.
  *
  * @module     quizaccess_examguardian/preflight
  * @copyright  2026 Andrés Gaitán <andresjgaitan@gmail.com>
@@ -27,6 +27,23 @@
 
 import * as Str from 'core/str';
 import * as AgentDetector from 'quizaccess_examguardian/agent_detector';
+
+/**
+ * Resolve visual glyph and text label for a checklist row state without nested ternaries.
+ *
+ * @param {'ok'|'failed'|'pending'} rowState Visual check state.
+ * @param {Object} labels Translated status strings.
+ * @returns {{glyph: string, text: string}} Display pair.
+ */
+const resolveRowDisplay = (rowState, labels) => {
+    if (rowState === 'ok') {
+        return {glyph: '\u2713', text: labels.ok};
+    }
+    if (rowState === 'failed') {
+        return {glyph: '\u2715', text: labels.failed};
+    }
+    return {glyph: '\u25CB', text: labels.pending};
+};
 
 /**
  * Update visual icon, border state, and status badge for a single checklist row.
@@ -41,6 +58,7 @@ const updateCheckRow = (item, rowState, labels) => {
     }
     const isOk = rowState === 'ok';
     const isFailed = rowState === 'failed';
+    const display = resolveRowDisplay(rowState, labels);
 
     item.classList.toggle('is-passed', isOk);
     item.classList.toggle('is-failed', isFailed);
@@ -49,16 +67,203 @@ const updateCheckRow = (item, rowState, labels) => {
     const badge = item.querySelector('[data-role="status"]');
 
     if (icon) {
-        icon.textContent = isOk ? '\u2713' : (isFailed ? '\u2715' : '\u25CB');
+        if (icon.textContent !== display.glyph) {
+            icon.textContent = display.glyph;
+        }
         icon.classList.toggle('text-success', isOk);
         icon.classList.toggle('text-danger', isFailed);
     }
     if (badge) {
-        badge.textContent = isOk ? labels.ok : (isFailed ? labels.failed : labels.pending);
+        if (badge.textContent !== display.text) {
+            badge.textContent = display.text;
+        }
         badge.classList.toggle('text-bg-success', isOk);
         badge.classList.toggle('text-bg-danger', isFailed);
         badge.classList.toggle('text-bg-secondary', !isOk && !isFailed);
     }
+};
+
+/**
+ * Widen and re-centre Moodle's preflight dialogue (YUI M.core.dialogue or Bootstrap modal)
+ * so the 2-column checklist layout uses available desktop width cleanly.
+ *
+ * @param {HTMLElement} form Preflight form element.
+ */
+const widenPreflightModal = (form) => {
+    const dialogSelector = '.moodle-dialogue.mod_quiz_preflight_popup, .moodle-dialogue, .modal-dialog';
+    let recentering = false;
+    let boundDialog = null;
+
+    const centerDialog = (dialog) => {
+        if (!dialog || recentering || window.innerWidth < 768) {
+            return;
+        }
+        if (dialog.classList.contains('moodle-dialogue') && dialog.offsetWidth > 0) {
+            const targetLeft = `${Math.max(16, Math.round((window.innerWidth - dialog.offsetWidth) / 2))}px`;
+            if (dialog.style.left !== targetLeft) {
+                recentering = true;
+                dialog.style.left = targetLeft;
+                window.setTimeout(() => {
+                    recentering = false;
+                }, 0);
+            }
+        }
+    };
+
+    const bindDialog = (dialog) => {
+        if (!dialog) {
+            return;
+        }
+        dialog.classList.add('quizaccess-examguardian-preflight-modal-wide');
+        centerDialog(dialog);
+
+        if (boundDialog === dialog) {
+            return;
+        }
+        boundDialog = dialog;
+
+        if (window.MutationObserver) {
+            const attrObs = new window.MutationObserver(() => {
+                centerDialog(dialog);
+            });
+            attrObs.observe(dialog, {attributes: true, attributeFilter: ['class', 'style']});
+            const base = dialog.closest('.moodle-dialogue-base');
+            if (base) {
+                attrObs.observe(base, {attributes: true, attributeFilter: ['class', 'style', 'aria-hidden']});
+            }
+        }
+
+        window.addEventListener('resize', () => {
+            centerDialog(dialog);
+        });
+    };
+
+    const initialDialog = form.closest(dialogSelector);
+    if (initialDialog) {
+        bindDialog(initialDialog);
+        return;
+    }
+
+    // Moodle moves #mod_quiz_preflight_form into the YUI popup dialogue asynchronously on quiz view.php.
+    if (window.MutationObserver) {
+        const bodyObs = new window.MutationObserver(() => {
+            const found = form.closest(dialogSelector);
+            if (found) {
+                bindDialog(found);
+                bodyObs.disconnect();
+            }
+        });
+        bodyObs.observe(document.body, {childList: true, subtree: true});
+    }
+};
+
+/**
+ * Initialise accessible click-triggered help popovers for each preflight check (BS5, BS4, and inline fallback).
+ *
+ * @param {HTMLElement} root Preflight panel root container.
+ */
+const initCheckHelpPopovers = (root) => {
+    const buttons = Array.from(root.querySelectorAll('[data-action="eg-check-help"]'));
+    if (buttons.length === 0) {
+        return;
+    }
+    const entries = new Map();
+
+    const closeAll = (exceptBtn = null) => {
+        buttons.forEach((btn) => {
+            if (btn === exceptBtn) {
+                return;
+            }
+            btn.setAttribute('aria-expanded', 'false');
+            const entry = entries.get(btn);
+            if (!entry) {
+                return;
+            }
+            if (entry.kind === 'bs5') {
+                entry.instance.hide();
+            } else if (entry.kind === 'bs4') {
+                window.jQuery(btn).popover('hide');
+            } else if (entry.el) {
+                entry.el.remove();
+                entry.el = null;
+            }
+        });
+    };
+
+    buttons.forEach((btn) => {
+        const content = btn.dataset.helpContent || '';
+        if (window.bootstrap && window.bootstrap.Popover) {
+            const instance = window.bootstrap.Popover.getOrCreateInstance(btn, {
+                trigger: 'manual',
+                html: false,
+                content,
+                placement: 'top',
+                customClass: 'quizaccess-examguardian-popover',
+            });
+            entries.set(btn, {kind: 'bs5', instance});
+        } else if (window.jQuery && window.jQuery.fn && typeof window.jQuery.fn.popover === 'function') {
+            window.jQuery(btn).popover({
+                trigger: 'manual',
+                html: false,
+                content,
+                placement: 'top',
+            });
+            entries.set(btn, {kind: 'bs4'});
+        } else {
+            entries.set(btn, {kind: 'inline', el: null});
+        }
+
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const isOpen = btn.getAttribute('aria-expanded') === 'true';
+            closeAll(btn);
+            const entry = entries.get(btn);
+            if (!entry) {
+                return;
+            }
+            if (isOpen) {
+                btn.setAttribute('aria-expanded', 'false');
+                if (entry.kind === 'bs5') {
+                    entry.instance.hide();
+                } else if (entry.kind === 'bs4') {
+                    window.jQuery(btn).popover('hide');
+                } else if (entry.el) {
+                    entry.el.remove();
+                    entry.el = null;
+                }
+                return;
+            }
+            btn.setAttribute('aria-expanded', 'true');
+            if (entry.kind === 'bs5') {
+                entry.instance.show();
+            } else if (entry.kind === 'bs4') {
+                window.jQuery(btn).popover('show');
+            } else {
+                const box = document.createElement('div');
+                box.className = 'quizaccess-examguardian-inline-popover';
+                box.setAttribute('role', 'tooltip');
+                box.textContent = content;
+                const row = btn.closest('.quizaccess-examguardian-check-item');
+                if (row) {
+                    row.appendChild(box);
+                    entry.el = box;
+                }
+            }
+        });
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-action="eg-check-help"], .popover, .quizaccess-examguardian-inline-popover')) {
+            closeAll(null);
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeAll(null);
+        }
+    });
 };
 
 /**
@@ -71,6 +276,9 @@ export const init = async() => {
     if (!root || !form) {
         return;
     }
+
+    widenPreflightModal(form);
+    initCheckHelpPopovers(root);
 
     const submitBtn = form.querySelector('input[name="submitbutton"], #id_submitbutton, button[type="submit"]');
     const ackCheckbox = form.querySelector('input[name="examguardian_ack"], #id_examguardian_ack');
@@ -91,14 +299,83 @@ export const init = async() => {
     }
 
     let windowFocused = document.hasFocus();
+    let ackBlinkTimer = null;
+    let checkBlinkTimer = null;
 
-    /**
-     * Evaluate checklist criteria and enable/disable the Start attempt button.
-     */
+    const getAckContainer = () => {
+        if (!ackCheckbox) {
+            return null;
+        }
+        return ackCheckbox.closest('.fitem, .mb-3, .form-check, label') || ackCheckbox.parentElement;
+    };
+
+    const clearAckBlink = () => {
+        if (ackBlinkTimer) {
+            window.clearTimeout(ackBlinkTimer);
+            ackBlinkTimer = null;
+        }
+        const ackContainer = getAckContainer();
+        if (ackContainer) {
+            ackContainer.classList.remove('quizaccess-examguardian-ack-blink');
+        }
+    };
+
+    const clearCheckBlink = () => {
+        if (checkBlinkTimer) {
+            window.clearTimeout(checkBlinkTimer);
+            checkBlinkTimer = null;
+        }
+        [jsRow, focusRow, agentsRow].forEach((row) => {
+            if (row) {
+                row.classList.remove('quizaccess-examguardian-check-blink');
+            }
+        });
+    };
+
+    const highlightFailedChecks = (failedRows) => {
+        if (!failedRows.length) {
+            return;
+        }
+        clearCheckBlink();
+        // Trigger reflow so repeated clicks re-run the blink animation cleanly.
+        void failedRows[0].offsetWidth;
+        failedRows.forEach((row) => {
+            row.classList.add('quizaccess-examguardian-check-blink');
+        });
+        if (typeof failedRows[0].scrollIntoView === 'function') {
+            failedRows[0].scrollIntoView({behavior: 'smooth', block: 'nearest'});
+        }
+        checkBlinkTimer = window.setTimeout(() => {
+            clearCheckBlink();
+        }, 1450);
+    };
+
+    const highlightAckRequirement = () => {
+        if (!ackCheckbox) {
+            return;
+        }
+        const ackContainer = getAckContainer();
+        if (ackContainer) {
+            clearAckBlink();
+            // Trigger reflow so repeated clicks re-run the blink animation cleanly.
+            void ackContainer.offsetWidth;
+            ackContainer.classList.add('quizaccess-examguardian-ack-blink');
+            if (typeof ackContainer.scrollIntoView === 'function') {
+                ackContainer.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+            }
+            ackBlinkTimer = window.setTimeout(() => {
+                ackContainer.classList.remove('quizaccess-examguardian-ack-blink');
+                ackBlinkTimer = null;
+            }, 1450);
+        }
+        ackCheckbox.focus();
+    };
+
     const evaluateAll = () => {
         const jsOk = true;
         const focusOk = !document.hidden && windowFocused;
         const agentsOk = agentsRow ? !AgentDetector.detectAutomationOrAgent().detected : true;
+        const techOk = jsOk && focusOk && agentsOk;
         const ackOk = Boolean(ackCheckbox && ackCheckbox.checked);
 
         updateCheckRow(jsRow, jsOk ? 'ok' : 'failed', labels);
@@ -107,15 +384,56 @@ export const init = async() => {
             updateCheckRow(agentsRow, agentsOk ? 'ok' : 'failed', labels);
         }
 
-        const allReady = jsOk && focusOk && agentsOk && ackOk;
+        const allReady = techOk && ackOk;
         if (submitBtn) {
-            submitBtn.disabled = !allReady;
+            submitBtn.disabled = false;
             submitBtn.setAttribute('aria-disabled', allReady ? 'false' : 'true');
+            submitBtn.classList.toggle('quizaccess-examguardian-btn-needs-ack', !allReady);
         }
+
+        return {jsOk, focusOk, agentsOk, techOk, ackOk, allReady};
+    };
+
+    const handleBlockedStart = (e) => {
+        const status = evaluateAll();
+        const failedRows = [];
+        if (!status.jsOk && jsRow) {
+            failedRows.push(jsRow);
+        }
+        if (!status.focusOk && focusRow) {
+            failedRows.push(focusRow);
+        }
+        if (agentsRow && !status.agentsOk) {
+            failedRows.push(agentsRow);
+        }
+        if (failedRows.length > 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            highlightFailedChecks(failedRows);
+            return true;
+        }
+        if (ackCheckbox && !ackCheckbox.checked) {
+            e.preventDefault();
+            e.stopPropagation();
+            highlightAckRequirement();
+            return true;
+        }
+        return false;
     };
 
     if (ackCheckbox) {
-        ackCheckbox.addEventListener('change', evaluateAll);
+        ackCheckbox.addEventListener('change', () => {
+            if (ackCheckbox.checked) {
+                clearAckBlink();
+            }
+            evaluateAll();
+        });
+    }
+
+    if (submitBtn) {
+        submitBtn.addEventListener('click', (e) => {
+            handleBlockedStart(e);
+        });
     }
 
     window.addEventListener('blur', () => {
@@ -129,19 +447,17 @@ export const init = async() => {
     });
 
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
-            windowFocused = false;
-        } else {
-            windowFocused = document.hasFocus();
-        }
+        windowFocused = document.hidden ? false : document.hasFocus();
         evaluateAll();
     });
 
-    // Mark legitimate transition from preflight into attempt.php so initial fullscreen prompt is neutral.
-    form.addEventListener('submit', () => {
+    form.addEventListener('submit', (e) => {
+        if (handleBlockedStart(e)) {
+            return;
+        }
         try {
             window.sessionStorage.setItem('examguardian_nav_ts', String(Date.now()));
-        } catch (e) {
+        } catch (err) {
             // Ignore storage errors in restricted contexts.
         }
     });

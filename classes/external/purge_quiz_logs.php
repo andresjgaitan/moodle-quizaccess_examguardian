@@ -21,6 +21,7 @@ use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
+use moodle_exception;
 use quizaccess_examguardian\incident_manager;
 
 /**
@@ -33,9 +34,9 @@ use quizaccess_examguardian\incident_manager;
 class purge_quiz_logs extends external_api {
 
     /**
-     * Define input parameters.
+     * Define input parameters for the purge_quiz_logs external function.
      *
-     * @return external_function_parameters
+     * @return external_function_parameters Parameter definition.
      */
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
@@ -46,20 +47,41 @@ class purge_quiz_logs extends external_api {
     /**
      * Purge all incident logs and attempt states for the given quiz.
      *
-     * @param int $cmid
-     * @return array<string, mixed>
+     * Requires the dedicated quizaccess/examguardian:purgelogs capability, and additionally
+     * requires moodle/site:accessallgroups when the quiz uses Separate Groups (SEC-01).
+     *
+     * @param int $cmid Quiz course module ID.
+     * @return array<string, mixed> Purge summary with ok flag and deletedcount.
+     * @throws moodle_exception If the quiz does not exist or Separate Groups restricts global purge.
+     * @throws \required_capability_exception If the user lacks quizaccess/examguardian:purgelogs.
+     * @throws \dml_exception If database deletion fails.
      */
     public static function execute(int $cmid): array {
+        global $DB, $USER;
+
         $params = self::validate_parameters(self::execute_parameters(), [
             'cmid' => $cmid,
         ]);
 
-        $cm = get_coursemodule_from_id('quiz', $params['cmid'], 0, false, MUST_EXIST);
+        $cm = get_coursemodule_from_id('quiz', $params['cmid'], 0, false, IGNORE_MISSING);
+        if (!$cm) {
+            throw new moodle_exception('nopermissions', 'error', '', 'purge quiz logs');
+        }
+        $course = $DB->get_record('course', ['id' => (int) $cm->course]);
+        if (!$course) {
+            throw new moodle_exception('nopermissions', 'error', '', 'purge quiz logs');
+        }
+
         $context = context_module::instance($cm->id);
         self::validate_context($context);
-        require_capability('quizaccess/examguardian:manageincidents', $context);
+        require_capability('quizaccess/examguardian:purgelogs', $context);
 
-        $deleted = incident_manager::purge_quiz_logs((int) $cm->instance);
+        $groupmode = groups_get_activity_groupmode($cm, $course);
+        if ($groupmode == SEPARATEGROUPS && !has_capability('moodle/site:accessallgroups', $context)) {
+            throw new moodle_exception('nopermissions', 'error', '', 'purge quiz logs');
+        }
+
+        $deleted = incident_manager::purge_quiz_logs((int) $cm->instance, (int) $USER->id);
 
         return [
             'ok' => true,
@@ -68,9 +90,9 @@ class purge_quiz_logs extends external_api {
     }
 
     /**
-     * Define return structure.
+     * Define return structure for the purge_quiz_logs external function.
      *
-     * @return external_single_structure
+     * @return external_single_structure Return schema definition.
      */
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([

@@ -39,7 +39,7 @@ class restore_quizaccess_examguardian_subplugin extends restore_mod_quiz_access_
     /**
      * Define restore XML paths for quiz-level ExamGuardian settings.
      *
-     * @return restore_path_element[]
+     * @return restore_path_element[] List of XML restore path definitions.
      */
     protected function define_quiz_subplugin_structure() {
         $paths = [];
@@ -51,7 +51,7 @@ class restore_quizaccess_examguardian_subplugin extends restore_mod_quiz_access_
     /**
      * Define restore XML paths for attempt-level state and incident logs.
      *
-     * @return restore_path_element[]
+     * @return restore_path_element[] List of XML restore path definitions for attempt records.
      */
     protected function define_attempt_subplugin_structure() {
         $paths = [];
@@ -69,8 +69,12 @@ class restore_quizaccess_examguardian_subplugin extends restore_mod_quiz_access_
     /**
      * Process restored quiz-level ExamGuardian settings.
      *
-     * @param array|stdClass $data
+     * Older backups without newer fields (such as retentiondays) automatically fall back
+     * to current site defaults inside settings_manager::normalise_record().
+     *
+     * @param array|stdClass $data Raw restored XML element data.
      * @return void
+     * @throws dml_exception If database insert or update fails.
      */
     public function process_quizaccess_examguardian($data): void {
         global $DB, $USER;
@@ -79,6 +83,10 @@ class restore_quizaccess_examguardian_subplugin extends restore_mod_quiz_access_
         $quizid = (int) $this->get_new_parentid('quiz');
         if ($quizid <= 0) {
             return;
+        }
+
+        if (!property_exists($data, 'retentiondays') || $data->retentiondays === '' || $data->retentiondays === null) {
+            $data->retentiondays = \quizaccess_examguardian\settings_manager::get_global_retention_days();
         }
 
         $record = \quizaccess_examguardian\settings_manager::normalise_record($data, $quizid);
@@ -97,8 +105,9 @@ class restore_quizaccess_examguardian_subplugin extends restore_mod_quiz_access_
     /**
      * Process restored attempt supervision state.
      *
-     * @param array|stdClass $data
+     * @param array|stdClass $data Raw restored XML element data for attempt supervision state.
      * @return void
+     * @throws dml_exception If database insert fails.
      */
     public function process_quizaccess_examguardian_att($data): void {
         global $DB;
@@ -130,10 +139,11 @@ class restore_quizaccess_examguardian_subplugin extends restore_mod_quiz_access_
     }
 
     /**
-     * Process restored attempt incident log entry.
+     * Process restored attempt incident log entry with strict whitelist and range validation.
      *
-     * @param array|stdClass $data
+     * @param array|stdClass $data Raw restored XML element data for a single incident log entry.
      * @return void
+     * @throws dml_exception If database insert fails.
      */
     public function process_quizaccess_examguardian_log($data): void {
         global $DB;
@@ -152,6 +162,16 @@ class restore_quizaccess_examguardian_subplugin extends restore_mod_quiz_access_
             return;
         }
 
+        $rawstatus = (string) ($data->status ?? \quizaccess_examguardian\incident_manager::STATUS_INFO);
+        $status = in_array($rawstatus, \quizaccess_examguardian\incident_manager::ALLOWED_STATUSES, true)
+            ? $rawstatus
+            : \quizaccess_examguardian\incident_manager::STATUS_INFO;
+
+        $duration = null;
+        if (isset($data->duration) && $data->duration !== '' && is_numeric($data->duration)) {
+            $duration = max(0, min(86400, (int) $data->duration));
+        }
+
         $cancelledby = 0;
         if (!empty($data->cancelledby)) {
             $mapped = $this->get_mappingid('user', $data->cancelledby);
@@ -164,8 +184,8 @@ class restore_quizaccess_examguardian_subplugin extends restore_mod_quiz_access_
         $record->userid = $userid;
         $record->eventtype = $eventtype;
         $record->severity = \quizaccess_examguardian\incident_manager::get_event_severity($eventtype);
-        $record->status = (string) ($data->status ?? \quizaccess_examguardian\incident_manager::STATUS_INFO);
-        $record->duration = isset($data->duration) && $data->duration !== '' ? (int) $data->duration : null;
+        $record->status = $status;
+        $record->duration = $duration;
         $record->justification = isset($data->justification) && $data->justification !== ''
             ? \core_text::substr(clean_param((string) $data->justification, PARAM_TEXT), 0, 300)
             : null;

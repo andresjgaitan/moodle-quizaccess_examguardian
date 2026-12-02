@@ -40,10 +40,10 @@ class provider implements
     \core_privacy\local\request\plugin\provider {
 
     /**
-     * Declare all personal data tables and fields stored by ExamGuardian.
+     * Declare all personal data tables, fields, and subsystem links stored or used by ExamGuardian.
      *
-     * @param collection $collection
-     * @return collection
+     * @param collection $collection Initial metadata collection.
+     * @return collection Populated metadata collection.
      */
     public static function get_metadata(collection $collection): collection {
         $collection->add_database_table(
@@ -62,7 +62,9 @@ class provider implements
                 'quizid' => 'privacy:metadata:quizaccess_examguardian_att:quizid',
                 'attemptid' => 'privacy:metadata:quizaccess_examguardian_att:attemptid',
                 'userid' => 'privacy:metadata:quizaccess_examguardian_att:userid',
+                'sessiontoken' => 'privacy:metadata:quizaccess_examguardian_att:sessiontoken',
                 'lastheartbeat' => 'privacy:metadata:quizaccess_examguardian_att:lastheartbeat',
+                'lasteventtime' => 'privacy:metadata:quizaccess_examguardian_att:lasteventtime',
                 'autoclosed' => 'privacy:metadata:quizaccess_examguardian_att:autoclosed',
                 'teachernotified' => 'privacy:metadata:quizaccess_examguardian_att:teachernotified',
                 'timecreated' => 'privacy:metadata:quizaccess_examguardian_att:timecreated',
@@ -89,6 +91,12 @@ class provider implements
             'privacy:metadata:quizaccess_examguardian_log'
         );
 
+        $collection->add_subsystem_link(
+            'core_message',
+            [],
+            'privacy:metadata:core_message'
+        );
+
         return $collection;
     }
 
@@ -96,8 +104,8 @@ class provider implements
      * Get the list of module contexts containing personal data for a given user
      * (as student, reviewing teacher, or quiz settings editor).
      *
-     * @param int $userid
-     * @return contextlist
+     * @param int $userid User ID to search for.
+     * @return contextlist Context list containing user data.
      */
     public static function get_contexts_for_userid(int $userid): contextlist {
         $contextlist = new contextlist();
@@ -150,7 +158,7 @@ class provider implements
     /**
      * Get the list of users who have data within a specific module context.
      *
-     * @param userlist $userlist
+     * @param userlist $userlist Target userlist to populate.
      * @return void
      */
     public static function get_users_in_context(userlist $userlist): void {
@@ -196,12 +204,11 @@ class provider implements
     /**
      * Export all personal data for the user in the approved contexts.
      *
-     * @param approved_contextlist $contextlist
+     * @param approved_contextlist $contextlist Approved contexts for export.
      * @return void
+     * @throws \dml_exception If database read fails.
      */
     public static function export_user_data(approved_contextlist $contextlist): void {
-        global $DB;
-
         if (empty($contextlist->count())) {
             return;
         }
@@ -219,93 +226,17 @@ class provider implements
                 continue;
             }
 
-            // Export student's attempt states and incidents grouped by attemptid.
-            $states = $DB->get_records(settings_manager::TABLE_STATE, [
-                'quizid' => $quizid,
-                'userid' => $userid,
-            ], 'attemptid ASC');
-
-            $logs = $DB->get_records(settings_manager::TABLE_LOG, [
-                'quizid' => $quizid,
-                'userid' => $userid,
-            ], 'attemptid ASC, timecreated ASC, id ASC');
-
-            $attemptids = [];
-            foreach ($states as $st) {
-                $attemptids[(int) $st->attemptid] = true;
-            }
-            foreach ($logs as $log) {
-                $attemptids[(int) $log->attemptid] = true;
-            }
-
-            $logsbyattempt = [];
-            foreach ($logs as $log) {
-                $logsbyattempt[(int) $log->attemptid][] = (object) [
-                    'eventtype' => $log->eventtype,
-                    'event' => incident_manager::get_event_label($log->eventtype),
-                    'severity' => $log->severity,
-                    'status' => incident_manager::get_status_label($log->status),
-                    'duration_seconds' => $log->duration !== null ? (int) $log->duration : null,
-                    'justification' => $log->justification ?? '',
-                    'cancelled' => transform::yesno($log->status === incident_manager::STATUS_CANCELLED),
-                    'timecancelled' => !empty($log->timecancelled) ? transform::datetime((int) $log->timecancelled) : '',
-                    'timecreated' => transform::datetime((int) $log->timecreated),
-                ];
-            }
-
-            $statesbyattempt = [];
-            foreach ($states as $st) {
-                $statesbyattempt[(int) $st->attemptid] = $st;
-            }
-
-            foreach (array_keys($attemptids) as $attemptid) {
-                $exportdata = (object) [
-                    'attemptid' => $attemptid,
-                    'incidents' => $logsbyattempt[$attemptid] ?? [],
-                ];
-
-                if (isset($statesbyattempt[$attemptid])) {
-                    $st = $statesbyattempt[$attemptid];
-                    $exportdata->supervisionstate = (object) [
-                        'lastheartbeat' => !empty($st->lastheartbeat) ? transform::datetime((int) $st->lastheartbeat) : '',
-                        'autoclosed' => transform::yesno(!empty($st->autoclosed)),
-                        'teachernotified' => transform::yesno(!empty($st->teachernotified)),
-                        'timecreated' => transform::datetime((int) $st->timecreated),
-                        'timemodified' => transform::datetime((int) $st->timemodified),
-                    ];
-                }
-
-                writer::with_context($context)->export_data(
-                    [$pluginname, 'attempt-' . $attemptid],
-                    $exportdata
-                );
-            }
-
-            // Export minimal metadata if this user modified the quiz settings (no third-party student data).
-            $settings = $DB->get_record(settings_manager::TABLE_SETTINGS, [
-                'quizid' => $quizid,
-                'usermodified' => $userid,
-            ]);
-            if ($settings) {
-                writer::with_context($context)->export_data(
-                    [$pluginname, 'settings'],
-                    (object) [
-                        'enabled' => transform::yesno(!empty($settings->enabled)),
-                        'profilemode' => $settings->profilemode,
-                        'timemodified' => !empty($settings->timemodified)
-                            ? transform::datetime((int) $settings->timemodified)
-                            : '',
-                    ]
-                );
-            }
+            self::export_student_attempts($context, $quizid, $userid, $pluginname);
+            self::export_teacher_metadata($context, $quizid, $userid, $pluginname);
         }
     }
 
     /**
      * Delete all personal data for all users in the specified context.
      *
-     * @param context $context
+     * @param context $context Target context.
      * @return void
+     * @throws \dml_exception If database deletion fails.
      */
     public static function delete_data_for_all_users_in_context(context $context): void {
         global $DB;
@@ -330,8 +261,9 @@ class provider implements
      * Student records (userid) are deleted completely; teacher references (cancelledby, usermodified)
      * are anonymised to 0 so student audit records remain intact.
      *
-     * @param approved_contextlist $contextlist
+     * @param approved_contextlist $contextlist Approved contexts for deletion.
      * @return void
+     * @throws \dml_exception If database deletion or anonymisation fails.
      */
     public static function delete_data_for_user(approved_contextlist $contextlist): void {
         global $DB;
@@ -377,8 +309,9 @@ class provider implements
     /**
      * Delete multiple users' personal data within a single context.
      *
-     * @param approved_userlist $userlist
+     * @param approved_userlist $userlist Approved users in context for deletion.
      * @return void
+     * @throws \dml_exception If database deletion or anonymisation fails.
      */
     public static function delete_data_for_users(approved_userlist $userlist): void {
         global $DB;
@@ -431,10 +364,147 @@ class provider implements
     }
 
     /**
+     * Export a student's own attempt supervision states and incident logs for one quiz context.
+     *
+     * @param context $context Quiz module context.
+     * @param int $quizid Quiz instance ID.
+     * @param int $userid Student user ID.
+     * @param string $pluginname Localised plugin subcontext root label.
+     * @return void
+     * @throws \dml_exception If database query fails.
+     */
+    private static function export_student_attempts(
+        context $context,
+        int $quizid,
+        int $userid,
+        string $pluginname
+    ): void {
+        global $DB;
+
+        $states = $DB->get_records(settings_manager::TABLE_STATE, [
+            'quizid' => $quizid,
+            'userid' => $userid,
+        ], 'attemptid ASC');
+
+        $logs = $DB->get_records(settings_manager::TABLE_LOG, [
+            'quizid' => $quizid,
+            'userid' => $userid,
+        ], 'attemptid ASC, timecreated ASC, id ASC');
+
+        $attemptids = [];
+        $statesbyattempt = [];
+        foreach ($states as $st) {
+            $attid = (int) $st->attemptid;
+            $attemptids[$attid] = true;
+            $statesbyattempt[$attid] = $st;
+        }
+
+        $logsbyattempt = [];
+        foreach ($logs as $log) {
+            $attid = (int) $log->attemptid;
+            $attemptids[$attid] = true;
+            $logsbyattempt[$attid][] = (object) [
+                'eventtype' => $log->eventtype,
+                'event' => incident_manager::get_event_label($log->eventtype),
+                'severity' => $log->severity,
+                'status' => incident_manager::get_status_label($log->status),
+                'duration_seconds' => $log->duration !== null ? (int) $log->duration : null,
+                'justification' => $log->justification ?? '',
+                'cancelled' => transform::yesno($log->status === incident_manager::STATUS_CANCELLED),
+                'timecancelled' => !empty($log->timecancelled) ? transform::datetime((int) $log->timecancelled) : '',
+                'timecreated' => transform::datetime((int) $log->timecreated),
+            ];
+        }
+
+        foreach (array_keys($attemptids) as $attemptid) {
+            $exportdata = (object) [
+                'attemptid' => $attemptid,
+                'incidents' => $logsbyattempt[$attemptid] ?? [],
+            ];
+
+            if (isset($statesbyattempt[$attemptid])) {
+                $st = $statesbyattempt[$attemptid];
+                $exportdata->supervisionstate = (object) [
+                    'lastheartbeat' => !empty($st->lastheartbeat) ? transform::datetime((int) $st->lastheartbeat) : '',
+                    'lasteventtime' => !empty($st->lasteventtime) ? transform::datetime((int) $st->lasteventtime) : '',
+                    'autoclosed' => transform::yesno(!empty($st->autoclosed)),
+                    'teachernotified' => transform::yesno(!empty($st->teachernotified)),
+                    'timecreated' => transform::datetime((int) $st->timecreated),
+                    'timemodified' => transform::datetime((int) $st->timemodified),
+                ];
+            }
+
+            writer::with_context($context)->export_data(
+                [$pluginname, 'attempt-' . $attemptid],
+                $exportdata
+            );
+        }
+    }
+
+    /**
+     * Export minimal teacher activity metadata (quiz settings edits and incident cancellation timestamps)
+     * strictly without disclosing any third-party student data (GDPR Art. 15.4).
+     *
+     * @param context $context Quiz module context.
+     * @param int $quizid Quiz instance ID.
+     * @param int $userid Teacher user ID.
+     * @param string $pluginname Localised plugin subcontext root label.
+     * @return void
+     * @throws \dml_exception If database query fails.
+     */
+    private static function export_teacher_metadata(
+        context $context,
+        int $quizid,
+        int $userid,
+        string $pluginname
+    ): void {
+        global $DB;
+
+        $settings = $DB->get_record(settings_manager::TABLE_SETTINGS, [
+            'quizid' => $quizid,
+            'usermodified' => $userid,
+        ]);
+        if ($settings) {
+            writer::with_context($context)->export_data(
+                [$pluginname, 'settings'],
+                (object) [
+                    'enabled' => transform::yesno(!empty($settings->enabled)),
+                    'profilemode' => $settings->profilemode,
+                    'timemodified' => !empty($settings->timemodified)
+                        ? transform::datetime((int) $settings->timemodified)
+                        : '',
+                ]
+            );
+        }
+
+        // Export only timestamps of incidents cancelled by this teacher — never expose student identifiers or notes.
+        $cancellations = $DB->get_records(
+            settings_manager::TABLE_LOG,
+            ['quizid' => $quizid, 'cancelledby' => $userid],
+            'timecancelled ASC, id ASC',
+            'id, timecancelled'
+        );
+        if (!empty($cancellations)) {
+            $timestamps = [];
+            foreach ($cancellations as $row) {
+                $timestamps[] = !empty($row->timecancelled) ? transform::datetime((int) $row->timecancelled) : '';
+            }
+            writer::with_context($context)->export_data(
+                [$pluginname, 'cancelled-actions'],
+                (object) [
+                    'cancelledcount' => count($timestamps),
+                    'timecancelledlist' => $timestamps,
+                ]
+            );
+        }
+    }
+
+    /**
      * Resolve quiz instance ID from a module context.
      *
-     * @param context $context
-     * @return int
+     * @param context $context Quiz module context.
+     * @return int Quiz instance ID or 0 if not found.
+     * @throws \dml_exception If database query fails.
      */
     private static function get_quizid_from_context(context $context): int {
         global $DB;

@@ -17,6 +17,9 @@
 /**
  * Teacher incident dashboard and CSV export page for quizaccess_examguardian.
  *
+ * Enforces Separate Groups isolation (SEC-01), dedicated CSV export capability (GDPR-03),
+ * and dedicated global purge capability (SEC-01).
+ *
  * @package    quizaccess_examguardian
  * @copyright  2026 Andrés Gaitán <andresjgaitan@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -33,6 +36,9 @@ $sort = optional_param('sort', 'violations', PARAM_ALPHA);
 $dir = optional_param('dir', 'DESC', PARAM_ALPHA);
 $download = optional_param('download', '', PARAM_ALPHA);
 
+$sort = in_array($sort, ['violations', 'name'], true) ? $sort : 'violations';
+$dir = strtoupper($dir) === 'ASC' ? 'ASC' : 'DESC';
+
 $cm = get_coursemodule_from_id('quiz', $cmid, 0, false, MUST_EXIST);
 $course = $DB->get_record('course', ['id' => $cm->course], '*', MUST_EXIST);
 $quiz = $DB->get_record('quiz', ['id' => $cm->instance], '*', MUST_EXIST);
@@ -41,12 +47,20 @@ require_login($course, true, $cm);
 $context = context_module::instance($cm->id);
 require_capability('quizaccess/examguardian:viewreports', $context);
 
+$groupmode = groups_get_activity_groupmode($cm, $course);
+$activegroup = ($groupmode != NOGROUPS) ? (int) groups_get_activity_group($cm, true) : 0;
+$allowedgroupids = incident_manager::get_allowed_group_ids($course, $cm, $context, (int) $USER->id, $activegroup);
+
 $settings = settings_manager::get_effective_settings((int) $quiz->id);
 $canmanage = has_capability('quizaccess/examguardian:manageincidents', $context);
+$canexport = has_capability('quizaccess/examguardian:exportreports', $context);
+$canpurge = has_capability('quizaccess/examguardian:purgelogs', $context) &&
+    ($groupmode != SEPARATEGROUPS || has_capability('moodle/site:accessallgroups', $context));
 
-// Handle CSV download with strict anti-CSV-injection sanitisation.
+// Handle CSV download with dedicated exportreports capability, group isolation, and anti-CSV-injection sanitisation.
 if ($download === 'csv') {
-    $rows = incident_manager::get_quiz_report_rows((int) $quiz->id, $settings, $sort, $dir);
+    require_capability('quizaccess/examguardian:exportreports', $context);
+    $rows = incident_manager::get_quiz_report_rows((int) $quiz->id, $settings, $sort, $dir, $allowedgroupids);
 
     $columns = [
         'student' => get_string('col_student', 'quizaccess_examguardian'),
@@ -82,11 +96,15 @@ if ($download === 'csv') {
     exit;
 }
 
-$pageurl = new moodle_url('/mod/quiz/accessrule/examguardian/report.php', [
+$pageparams = [
     'id' => $cm->id,
     'sort' => $sort,
     'dir' => $dir,
-]);
+];
+if ($activegroup > 0) {
+    $pageparams['group'] = $activegroup;
+}
+$pageurl = new moodle_url('/mod/quiz/accessrule/examguardian/report.php', $pageparams);
 
 $PAGE->set_url($pageurl);
 $PAGE->set_title(format_string($quiz->name) . ' — ' . get_string('report_title', 'quizaccess_examguardian'));
@@ -100,10 +118,29 @@ if ($secondary = $PAGE->secondarynav) {
     }
 }
 
-$report = new report_page((int) $cm->id, (int) $quiz->id, $settings, $canmanage, $sort, $dir);
+$report = new report_page(
+    (int) $cm->id,
+    (int) $quiz->id,
+    $settings,
+    $canmanage,
+    $sort,
+    $dir,
+    $canexport,
+    $canpurge,
+    $allowedgroupids,
+    $activegroup
+);
 
 $PAGE->requires->js_call_amd('quizaccess_examguardian/report', 'init', []);
 
 echo $OUTPUT->header();
+if ($groupmode != NOGROUPS) {
+    $groupurl = new moodle_url('/mod/quiz/accessrule/examguardian/report.php', [
+        'id' => $cm->id,
+        'sort' => $sort,
+        'dir' => $dir,
+    ]);
+    echo groups_print_activity_menu($cm, $groupurl, true);
+}
 echo $OUTPUT->render_from_template('quizaccess_examguardian/report_dashboard', $report->export_for_template($OUTPUT));
 echo $OUTPUT->footer();

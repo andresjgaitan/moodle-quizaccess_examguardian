@@ -64,6 +64,13 @@ if ($ADMIN->fulltree) {
         $balanced['logincidents']
     ));
 
+    $settings->add(new admin_setting_configcheckbox(
+        'quizaccess_examguardian/playsound',
+        get_string('playsound', 'quizaccess_examguardian'),
+        get_string('playsound_help', 'quizaccess_examguardian'),
+        1
+    ));
+
     // Content prevention defaults.
     $settings->add(new admin_setting_heading(
         'quizaccess_examguardian/contentheading',
@@ -117,7 +124,7 @@ if ($ADMIN->fulltree) {
         get_string('focusgrace', 'quizaccess_examguardian'),
         get_string('focusgrace_help', 'quizaccess_examguardian'),
         (string) $balanced['focusgrace'],
-        PARAM_INT
+        '/^(0|[1-9]|[1-5][0-9]|60)$/'
     ));
 
     $settings->add(new admin_setting_configcheckbox(
@@ -132,7 +139,7 @@ if ($ADMIN->fulltree) {
         get_string('inactivityseconds', 'quizaccess_examguardian'),
         get_string('inactivityseconds_help', 'quizaccess_examguardian'),
         (string) $balanced['inactivityseconds'],
-        PARAM_INT
+        '/^([5-9]|[1-9][0-9]|[12][0-9]{2}|300)$/'
     ));
 
     $settings->add(new admin_setting_configcheckbox(
@@ -147,7 +154,7 @@ if ($ADMIN->fulltree) {
         get_string('heartbeatinterval', 'quizaccess_examguardian'),
         get_string('heartbeatinterval_help', 'quizaccess_examguardian'),
         (string) $balanced['heartbeatinterval'],
-        PARAM_INT
+        '/^([1-5][0-9]|60)$/'
     ));
 
     // Violation limits & consequences defaults.
@@ -169,7 +176,7 @@ if ($ADMIN->fulltree) {
         get_string('maxwarnings', 'quizaccess_examguardian'),
         get_string('maxwarnings_help', 'quizaccess_examguardian'),
         (string) $balanced['maxwarnings'],
-        PARAM_INT
+        '/^(0|[1-9]|[1-4][0-9]|50)$/'
     ));
 
     $settings->add(new admin_setting_configcheckbox(
@@ -193,7 +200,7 @@ if ($ADMIN->fulltree) {
         get_string('admin_messages_bilingual_note', 'quizaccess_examguardian')
     ));
 
-    foreach (['preflightmessage', 'modalmessage', 'inactivitymessage', 'closedmessage'] as $msgfield) {
+    foreach (['preflightmessage', 'modalmessage', 'closedmessage'] as $msgfield) {
         $settings->add(new admin_setting_configtextarea(
             'quizaccess_examguardian/default_' . $msgfield,
             get_string($msgfield, 'quizaccess_examguardian'),
@@ -202,6 +209,23 @@ if ($ADMIN->fulltree) {
             PARAM_TEXT
         ));
     }
+
+    $settings->add(new admin_setting_configtextarea(
+        'quizaccess_examguardian/default_technicalnote',
+        get_string('technicalnote', 'quizaccess_examguardian'),
+        get_string('technicalnote_help', 'quizaccess_examguardian'),
+        '',
+        PARAM_TEXT
+    ));
+
+    $settings->add(new admin_setting_description(
+        'quizaccess_examguardian/messageslangnote',
+        '',
+        html_writer::div(
+            get_string('custom_messages_lang_note', 'quizaccess_examguardian'),
+            'alert alert-secondary small mt-2 mb-0'
+        )
+    ));
 
     // GDPR automatic data retention & cleanup settings.
     $settings->add(new admin_setting_heading(
@@ -215,6 +239,6 @@ if ($ADMIN->fulltree) {
         get_string('retentiondays', 'quizaccess_examguardian'),
         get_string('retentiondays_help', 'quizaccess_examguardian'),
         '180',
-        PARAM_INT
+        '/^(0|[1-9][0-9]{0,2}|[12][0-9]{3}|3[0-5][0-9]{2}|36[0-4][0-9]|3650)$/'
     ));
 }

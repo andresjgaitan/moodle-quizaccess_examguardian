@@ -14,8 +14,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Interactive profile mode cards, custom badge tracking, and smart overwrite confirmation
- * inside the standard Moodle quiz settings form (mod_quiz_mod_form).
+ * Interactive profile mode cards, custom badge tracking, cross-version BS4/BS5 accordions & help popovers,
+ * and smart overwrite confirmation inside the standard Moodle quiz settings form (mod_quiz_mod_form).
  *
  * @module     quizaccess_examguardian/settings_form
  * @copyright  2026 Andrés Gaitán <andresjgaitan@gmail.com>
@@ -26,6 +26,7 @@ import ModalSaveCancel from 'core/modal_save_cancel';
 import ModalEvents from 'core/modal_events';
 import * as Str from 'core/str';
 import Notification from 'core/notification';
+import Templates from 'core/templates';
 
 const MODE_CUSTOM = 'custom';
 
@@ -33,7 +34,7 @@ const MODE_CUSTOM = 'custom';
  * Return the DOM input element for an ExamGuardian setting key.
  *
  * @param {string} key Setting field name without prefix.
- * @returns {HTMLInputElement|HTMLTextAreaElement|null}
+ * @returns {HTMLInputElement|HTMLTextAreaElement|null} Field element.
  */
 const getFieldElement = (key) => document.getElementById(`id_examguardian_${key}`);
 
@@ -41,7 +42,7 @@ const getFieldElement = (key) => document.getElementById(`id_examguardian_${key}
  * Read current numeric/boolean value of an ExamGuardian form field.
  *
  * @param {string} key Setting field name.
- * @returns {number}
+ * @returns {number} Numeric value (0/1 for checkboxes).
  */
 const readFieldValue = (key) => {
     const el = getFieldElement(key);
@@ -73,14 +74,11 @@ const writeFieldValue = (key, value) => {
 };
 
 /**
- * Determine if current rule fields match one of the canonical presets (ignoring independent logincidents).
- *
- * When singlePage is false, requirefullscreen is compared against 0 so Balanced and Strict modes remain
- * recognised on multipage quizzes without falsely switching to "Customised".
+ * Determine if current rule fields match one of the canonical presets (ignoring independent logincidents & retentiondays).
  *
  * @param {Object} presets Map of mode => field values.
  * @param {string} preferredMode Mode to test first.
- * @param {boolean} singlePage Whether quiz Layout is set to all questions on one page (questionsperpage === '0').
+ * @param {boolean} singlePage Whether quiz Layout displays all questions on one page.
  * @returns {string} Matched mode key or 'custom'.
  */
 const detectMatchingMode = (presets, preferredMode, singlePage = true) => {
@@ -110,11 +108,172 @@ const detectMatchingMode = (presets, preferredMode, singlePage = true) => {
 };
 
 /**
+ * Initialise accessible click-triggered help popovers compatible with BS5, BS4/jQuery, and standalone fallback (ACC-08, QA-08).
+ */
+const initModeHelpPopovers = () => {
+    const helpButtons = Array.from(document.querySelectorAll('[data-action="eg-mode-help"]'));
+    const activePopovers = new Map();
+
+    const closeAllPopovers = (exceptBtn = null) => {
+        helpButtons.forEach((btn) => {
+            if (btn === exceptBtn) {
+                return;
+            }
+            btn.setAttribute('aria-expanded', 'false');
+            const entry = activePopovers.get(btn);
+            if (!entry) {
+                return;
+            }
+            if (entry.kind === 'bs5') {
+                entry.instance.hide();
+            } else if (entry.kind === 'bs4') {
+                window.jQuery(btn).popover('hide');
+            } else if (entry.kind === 'inline' && entry.el) {
+                entry.el.remove();
+                entry.el = null;
+            }
+        });
+    };
+
+    helpButtons.forEach((btn) => {
+        const content = btn.dataset.helpContent || btn.dataset.bsContent || '';
+        if (window.bootstrap && window.bootstrap.Popover) {
+            const instance = window.bootstrap.Popover.getOrCreateInstance(btn, {
+                trigger: 'manual',
+                html: false,
+                content,
+                placement: 'top',
+                customClass: 'quizaccess-examguardian-popover',
+            });
+            activePopovers.set(btn, {kind: 'bs5', instance});
+        } else if (window.jQuery && window.jQuery.fn && typeof window.jQuery.fn.popover === 'function') {
+            window.jQuery(btn).popover({
+                trigger: 'manual',
+                html: false,
+                content,
+                placement: 'top',
+            });
+            activePopovers.set(btn, {kind: 'bs4'});
+        } else {
+            activePopovers.set(btn, {kind: 'inline', el: null});
+        }
+
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const currentlyOpen = btn.getAttribute('aria-expanded') === 'true';
+            closeAllPopovers(btn);
+            const entry = activePopovers.get(btn);
+            if (!entry) {
+                return;
+            }
+            if (currentlyOpen) {
+                btn.setAttribute('aria-expanded', 'false');
+                if (entry.kind === 'bs5') {
+                    entry.instance.hide();
+                } else if (entry.kind === 'bs4') {
+                    window.jQuery(btn).popover('hide');
+                } else if (entry.el) {
+                    entry.el.remove();
+                    entry.el = null;
+                }
+                return;
+            }
+            btn.setAttribute('aria-expanded', 'true');
+            if (entry.kind === 'bs5') {
+                entry.instance.show();
+            } else if (entry.kind === 'bs4') {
+                window.jQuery(btn).popover('show');
+            } else {
+                const box = document.createElement('div');
+                box.className = 'quizaccess-examguardian-inline-popover';
+                box.setAttribute('role', 'tooltip');
+                box.textContent = content;
+                const card = btn.closest('[data-region="eg-mode-card"]');
+                if (card) {
+                    card.appendChild(box);
+                    entry.el = box;
+                }
+            }
+        });
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-action="eg-mode-help"], .popover, .quizaccess-examguardian-inline-popover')) {
+            closeAllPopovers(null);
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeAllPopovers(null);
+        }
+    });
+};
+
+/**
+ * Initialise framework-agnostic fine-tuning accordion toggles (works identically in Moodle 4.5 BS4 and 5.3 BS5) (QA-08).
+ */
+const initAccordionToggles = () => {
+    const buttons = Array.from(document.querySelectorAll('[data-action="eg-accordion-toggle"]'));
+    buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetSelector = btn.dataset.target;
+            const panel = targetSelector ? document.querySelector(targetSelector) : null;
+            if (!panel) {
+                return;
+            }
+            const willExpand = panel.hasAttribute('hidden');
+            if (willExpand) {
+                panel.removeAttribute('hidden');
+                panel.classList.add('show');
+            } else {
+                panel.setAttribute('hidden', 'hidden');
+                panel.classList.remove('show');
+            }
+            btn.setAttribute('aria-expanded', willExpand ? 'true' : 'false');
+            btn.classList.toggle('collapsed', !willExpand);
+        });
+    });
+};
+
+/**
+ * Inject the adaptive ExamGuardian SVG icon at the start of the collapsible quiz form header title.
+ *
+ * Uses Templates.renderForPromise + DOMParser (zero innerHTML) and keeps lang strings strictly plain text.
+ */
+const injectSectionHeaderIcon = async() => {
+    const headerRoot = document.querySelector('#id_examguardianhdr, #id_examguardianheader');
+    if (!headerRoot || headerRoot.dataset.egIconInjected === '1') {
+        return;
+    }
+    const titleEl = headerRoot.querySelector('h3') || headerRoot.querySelector('a.fheader') || headerRoot;
+    headerRoot.dataset.egIconInjected = '1';
+
+    try {
+        const {html} = await Templates.renderForPromise('quizaccess_examguardian/icon_guardian', {});
+        const parser = new window.DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+        const parsed = doc.body.firstElementChild;
+        if (!parsed) {
+            return;
+        }
+        const icon = document.importNode(parsed, true);
+        icon.classList.add('quizaccess-examguardian-header-icon');
+        titleEl.appendChild(icon);
+    } catch (e) {
+        // Ignore non-critical icon rendering errors.
+    }
+};
+
+/**
  * Initialise ExamGuardian settings form interactivity.
  *
  * @param {string} containerId DOM ID of the mode wrapper element containing data-presets JSON.
  */
 export const init = (containerId) => {
+    injectSectionHeaderIcon();
+
     const modeWrapper = containerId
         ? document.getElementById(containerId)
         : document.querySelector('[data-region="eg-mode-wrapper"]');
@@ -126,12 +285,16 @@ export const init = (containerId) => {
             presets = {};
         }
     }
+
     const enableCheckbox = getFieldElement('enabled');
     const bodyRegion = document.querySelector('[data-region="eg-settings-body"]');
     const modeInput = document.querySelector('input[name="examguardian_profilemode"]');
-    const modeCards = Array.from(document.querySelectorAll('[data-action="eg-select-mode"]'));
+    const modeCards = Array.from(document.querySelectorAll('[data-region="eg-mode-card"]'));
+    const modeButtons = Array.from(document.querySelectorAll('[data-action="eg-select-mode"]'));
     const customBadge = document.querySelector('[data-region="eg-custom-badge-container"]');
     const volatileWarning = document.querySelector('[data-region="eg-volatile-warning"]');
+    const retentionRow = document.querySelector('[data-region="eg-retention-row"]');
+    const retentionEl = getFieldElement('retentiondays');
     const qppEl = document.getElementById('id_questionsperpage') || document.querySelector('select[name="questionsperpage"]');
     const fullscreenEl = getFieldElement('requirefullscreen');
 
@@ -146,18 +309,31 @@ export const init = (containerId) => {
     let hasManualEdits = false;
     let lastBaseMode = modeInput.value && presets[modeInput.value] ? modeInput.value : 'balanced';
 
-    /**
-     * Check whether quiz Layout is configured to display all questions on a single page.
-     *
-     * @returns {boolean}
-     */
     const isSinglePageLayout = () => !qppEl || String(qppEl.value) === '0';
 
-    /**
-     * Enable or disable the requirefullscreen checkbox depending on Moodle's questionsperpage setting.
-     *
-     * @param {boolean} restorePresetWhenSingle Whether to re-check fullscreen when returning to single-page in balanced/strict.
-     */
+    const fullscreenNote = document.getElementById('examguardian_requirefullscreen_note');
+    const fullscreenWrapper = fullscreenEl ? fullscreenEl.closest('.quizaccess-examguardian-fullwidth-check') : null;
+    if (fullscreenWrapper && fullscreenNote) {
+        let noteBlinkTimer = null;
+        fullscreenWrapper.addEventListener('click', (e) => {
+            if (isSinglePageLayout() || e.target.closest('a.btn, .helptooltip, [data-bs-toggle="popover"]')) {
+                return;
+            }
+            if (noteBlinkTimer) {
+                window.clearTimeout(noteBlinkTimer);
+                noteBlinkTimer = null;
+            }
+            fullscreenNote.classList.remove('quizaccess-examguardian-note-blink');
+            // Trigger reflow so repeated clicks re-run the blink animation cleanly.
+            void fullscreenNote.offsetWidth;
+            fullscreenNote.classList.add('quizaccess-examguardian-note-blink');
+            noteBlinkTimer = window.setTimeout(() => {
+                fullscreenNote.classList.remove('quizaccess-examguardian-note-blink');
+                noteBlinkTimer = null;
+            }, 1400);
+        });
+    }
+
     const syncFullscreenAvailability = (restorePresetWhenSingle = false) => {
         if (!fullscreenEl) {
             return;
@@ -173,16 +349,10 @@ export const init = (containerId) => {
         }
     };
 
-    /**
-     * Toggle visibility of the settings body when ExamGuardian is enabled/disabled.
-     */
     const syncEnabledVisibility = () => {
         bodyRegion.classList.toggle('d-none', !enableCheckbox.checked);
     };
 
-    /**
-     * Toggle warning alert when incident logging is OFF and auto-close is ON.
-     */
     const syncVolatileWarning = () => {
         if (!volatileWarning) {
             return;
@@ -192,11 +362,16 @@ export const init = (containerId) => {
         volatileWarning.classList.toggle('d-none', !(!loggingOn && autoCloseOn));
     };
 
-    /**
-     * Update visual active state of mode cards and the Customised badge.
-     *
-     * @param {string} activeMode Current mode key or 'custom'.
-     */
+    const syncRetentionVisibility = () => {
+        const loggingOn = readFieldValue('logincidents') === 1;
+        if (retentionRow) {
+            retentionRow.classList.toggle('d-none', !loggingOn);
+        }
+        if (retentionEl) {
+            retentionEl.disabled = !loggingOn;
+        }
+    };
+
     const updateModeUI = (activeMode) => {
         const isCustom = activeMode === MODE_CUSTOM;
         modeInput.value = activeMode;
@@ -205,7 +380,12 @@ export const init = (containerId) => {
             const cardMode = card.dataset.mode;
             const selected = isCustom ? (cardMode === lastBaseMode) : (cardMode === activeMode);
             card.classList.toggle('is-active', selected);
-            card.setAttribute('aria-checked', selected ? 'true' : 'false');
+        });
+
+        modeButtons.forEach((btn) => {
+            const btnMode = btn.dataset.mode;
+            const selected = isCustom ? (btnMode === lastBaseMode) : (btnMode === activeMode);
+            btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
         });
 
         if (customBadge) {
@@ -213,11 +393,6 @@ export const init = (containerId) => {
         }
     };
 
-    /**
-     * Apply a preset mode to all controlled form fields.
-     *
-     * @param {string} mode Target mode key.
-     */
     const applyPreset = (mode) => {
         const preset = presets[mode];
         if (!preset) {
@@ -233,14 +408,14 @@ export const init = (containerId) => {
         hasManualEdits = false;
         updateModeUI(mode);
         syncVolatileWarning();
+        syncRetentionVisibility();
+        const logEl = getFieldElement('logincidents');
+        if (logEl) {
+            logEl.dispatchEvent(new Event('change', {bubbles: true}));
+        }
     };
 
-    /**
-     * Handle click or keyboard selection of a mode card.
-     *
-     * @param {string} targetMode Selected mode key.
-     */
-    const handleModeSelect = async(targetMode) => {
+    const handleModeSelect = async(targetMode, triggerBtn) => {
         if (!presets[targetMode]) {
             return;
         }
@@ -267,48 +442,25 @@ export const init = (containerId) => {
             modal.getRoot().on(ModalEvents.save, () => {
                 applyPreset(targetMode);
             });
+            modal.getRoot().on(ModalEvents.hidden, () => {
+                if (triggerBtn && typeof triggerBtn.focus === 'function') {
+                    triggerBtn.focus();
+                }
+            });
         } catch (err) {
             Notification.exception(err);
         }
     };
 
-    // Initialise Bootstrap 5 popovers on the native Moodle ? help icons without native browser title tooltips.
-    document.querySelectorAll('[data-action="eg-mode-help"]').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-        });
-        if (window.bootstrap && window.bootstrap.Popover) {
-            // eslint-disable-next-line no-new
-            new window.bootstrap.Popover(btn, {
-                trigger: 'click hover focus',
-                html: false,
-                customClass: 'quizaccess-examguardian-popover',
-            });
-        }
-    });
+    initModeHelpPopovers();
+    initAccordionToggles();
 
-    // Bind mode card interactions.
-    modeCards.forEach((card) => {
-        card.addEventListener('click', (e) => {
-            if (e.target.closest('[data-action="eg-mode-help"]')) {
-                e.stopPropagation();
-                return;
-            }
-            handleModeSelect(card.dataset.mode);
-        });
-        card.addEventListener('keydown', (e) => {
-            if (e.target.closest('[data-action="eg-mode-help"]')) {
-                return;
-            }
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleModeSelect(card.dataset.mode);
-            }
+    modeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            handleModeSelect(btn.dataset.mode, btn);
         });
     });
 
-    // Track manual edits on all preset-controlled fields.
     const samplePreset = presets.balanced || {};
     Object.keys(samplePreset).forEach((key) => {
         const el = getFieldElement(key);
@@ -317,6 +469,7 @@ export const init = (containerId) => {
         }
         const onFieldEdit = () => {
             syncVolatileWarning();
+            syncRetentionVisibility();
             if (key === 'logincidents') {
                 return;
             }
@@ -347,10 +500,10 @@ export const init = (containerId) => {
 
     enableCheckbox.addEventListener('change', syncEnabledVisibility);
 
-    // Initial state sync on page load.
     syncEnabledVisibility();
     syncFullscreenAvailability(false);
     syncVolatileWarning();
+    syncRetentionVisibility();
     const initialDetected = detectMatchingMode(presets, modeInput.value, isSinglePageLayout());
     hasManualEdits = (initialDetected === MODE_CUSTOM);
     if (!hasManualEdits) {

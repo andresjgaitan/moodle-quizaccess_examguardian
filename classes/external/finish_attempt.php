@@ -35,9 +35,9 @@ use quizaccess_examguardian\settings_manager;
 class finish_attempt extends external_api {
 
     /**
-     * Define input parameters.
+     * Define input parameters for the finish_attempt external function.
      *
-     * @return external_function_parameters
+     * @return external_function_parameters Parameter definition.
      */
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
@@ -48,8 +48,13 @@ class finish_attempt extends external_api {
     /**
      * Finish the student's attempt without writing any ExamGuardian incident records.
      *
-     * @param int $attemptid
-     * @return array<string, mixed>
+     * Strictly requires attempt ownership, mod/quiz:attempt capability (except previews),
+     * and rejects requests when incident logging is enabled (SEC-04 / SEC-08).
+     *
+     * @param int $attemptid Quiz attempt ID.
+     * @return array<string, mixed> Closure summary containing finished flag and reviewurl.
+     * @throws moodle_exception If the attempt is missing, not owned by user, or not eligible for volatile close.
+     * @throws \required_capability_exception If the student lacks mod/quiz:attempt.
      */
     public static function execute(int $attemptid): array {
         global $USER;
@@ -58,12 +63,17 @@ class finish_attempt extends external_api {
             'attemptid' => $attemptid,
         ]);
 
-        $attemptobj = quiz_attempt::create($params['attemptid']);
+        try {
+            $attemptobj = quiz_attempt::create($params['attemptid']);
+        } catch (\Throwable $e) {
+            throw new moodle_exception('nopermissions', 'error', '', 'finish attempt');
+        }
+
         $context = $attemptobj->get_context();
         self::validate_context($context);
 
         if ((int) $attemptobj->get_userid() !== (int) $USER->id) {
-            throw new moodle_exception('notyourattempt', 'quiz');
+            throw new moodle_exception('nopermissions', 'error', '', 'finish attempt');
         }
 
         if ($attemptobj->is_preview()) {
@@ -73,15 +83,17 @@ class finish_attempt extends external_api {
             ];
         }
 
+        require_capability('mod/quiz:attempt', $context);
+
         $settings = settings_manager::get_effective_settings((int) $attemptobj->get_quizid());
 
         return incident_manager::finish_attempt_without_logging($attemptobj, $settings);
     }
 
     /**
-     * Define return structure.
+     * Define return structure for the finish_attempt external function.
      *
-     * @return external_single_structure
+     * @return external_single_structure Return schema definition.
      */
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([

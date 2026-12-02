@@ -85,13 +85,29 @@ final class provider_test extends provider_testcase {
     }
 
     /**
-     * Verify get_metadata declares all 3 ExamGuardian tables.
+     * Verify get_metadata declares all 3 ExamGuardian tables (including sessiontoken/lasteventtime)
+     * plus the core_message subsystem link (GDPR-01).
      */
     public function test_get_metadata(): void {
         $collection = new collection('quizaccess_examguardian');
         $result = provider::get_metadata($collection);
         $items = $result->get_collection();
-        $this->assertCount(3, $items);
+        $this->assertCount(4, $items);
+
+        $bytable = [];
+        $hascoremessage = false;
+        foreach ($items as $item) {
+            if ($item->get_name() === 'core_message') {
+                $hascoremessage = true;
+            } else {
+                $bytable[$item->get_name()] = $item->get_privacy_fields();
+            }
+        }
+
+        $this->assertTrue($hascoremessage, 'core_message subsystem link must be declared.');
+        $this->assertArrayHasKey(settings_manager::TABLE_STATE, $bytable);
+        $this->assertArrayHasKey('sessiontoken', $bytable[settings_manager::TABLE_STATE]);
+        $this->assertArrayHasKey('lasteventtime', $bytable[settings_manager::TABLE_STATE]);
     }
 
     /**
@@ -156,9 +172,26 @@ final class provider_test extends provider_testcase {
         $this->assertNotEmpty($exported);
         $this->assertCount(1, $exported->incidents);
         $this->assertEquals('System update notification', $exported->incidents[0]->justification);
+        $this->assertObjectHasProperty('lasteventtime', $exported->supervisionstate);
+        $this->assertNotEmpty($exported->supervisionstate->lasteventtime);
+
+        // Export data for teacher: must include cancelled-actions timestamps WITHOUT leaking student data (Art. 15.4).
+        writer::reset();
+        $approvedteacher = new approved_contextlist($teacher, 'quizaccess_examguardian', [$context->id]);
+        provider::export_user_data($approvedteacher);
+        $teacherwriter = writer::with_context($context);
+        $cancelledactions = $teacherwriter->get_data([
+            get_string('pluginname', 'quizaccess_examguardian'),
+            'cancelled-actions',
+        ]);
+        $this->assertNotEmpty($cancelledactions);
+        $this->assertEquals(1, $cancelledactions->cancelledcount);
+        $this->assertCount(1, $cancelledactions->timecancelledlist);
+        $encoded = json_encode($cancelledactions);
+        $this->assertStringNotContainsString('System update notification', $encoded);
+        $this->assertStringNotContainsString($student1->firstname, $encoded);
 
         // Delete data for teacher: must anonymise cancelledby & usermodified to 0 WITHOUT deleting student1's log!
-        $approvedteacher = new approved_contextlist($teacher, 'quizaccess_examguardian', [$context->id]);
         provider::delete_data_for_user($approvedteacher);
 
         $log1 = $DB->get_record(settings_manager::TABLE_LOG, ['id' => $res1['logid']], '*', MUST_EXIST);

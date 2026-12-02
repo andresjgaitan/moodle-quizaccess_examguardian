@@ -10,11 +10,78 @@
 
     Teacher incident report dashboard with expandable student/attempt summary table,
     sorting by name and active violations, CSV export, incident cancellation, and full purge.
+
+    Example context (json):
+    {
+        "cmid": 42,
+        "enabled": true,
+        "loggingenabled": true,
+        "modelabel": "Balanced Mode",
+        "maxwarnings": 5,
+        "haslimit": true,
+        "hasautoretention": true,
+        "retentiondays": 180,
+        "autoclose": false,
+        "canmanage": true,
+        "canexport": true,
+        "canpurge": true,
+        "hasrows": true,
+        "attemptscount": 1,
+        "totalincidents": 1,
+        "csvurl": "https://example.edu/mod/quiz/accessrule/examguardian/report.php?id=42&download=csv",
+        "sortnameurl": "https://example.edu/mod/quiz/accessrule/examguardian/report.php?id=42&sort=name&dir=ASC",
+        "sortviolationsurl": "https://example.edu/mod/quiz/accessrule/examguardian/report.php?id=42&sort=violations&dir=ASC",
+        "sortbyname": false,
+        "sortbyviolations": true,
+        "ariasortname": "none",
+        "ariasortviolations": "descending",
+        "isasc": false,
+        "honestyparagraphs": [
+            {"text": "Technical note: Browser-based detections are indicative safeguards."}
+        ],
+        "rows": [
+            {
+                "attemptid": 101,
+                "studentname": "Jane Student",
+                "attemptlabel": "Attempt 1",
+                "activecount": 2,
+                "maxwarnings": 5,
+                "haslimit": true,
+                "levelbadgeclass": "quizaccess-examguardian-badge-info",
+                "levellabel": "Low / Informative",
+                "autoclosed": false,
+                "lastincidentformatted": "26/11/26, 10:15",
+                "incidents": [
+                    {
+                        "id": 501,
+                        "timecreatedformatted": "26/11/26, 10:15",
+                        "eventlabel": "Tab switch / focus loss",
+                        "durationformatted": "8 s",
+                        "statuslabel": "Active",
+                        "isactive": true,
+                        "isgrace": false,
+                        "iscancelled": false,
+                        "isinfo": false,
+                        "istechnical": false,
+                        "hasjustification": false,
+                        "justification": "",
+                        "cancelledby": "",
+                        "timecancelledformatted": ""
+                    }
+                ]
+            }
+        ]
+    }
 }}
 <div class="quizaccess-examguardian-report" data-region="eg-report-root" data-cmid="{{cmid}}" data-maxwarnings="{{maxwarnings}}">
+    <div class="visually-hidden" aria-live="polite" data-region="eg-report-live"></div>
+
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-            <h2 class="h4 mb-1">{{#str}}report_title, quizaccess_examguardian{{/str}}</h2>
+            <h2 class="h4 mb-1 d-flex align-items-center quizaccess-examguardian-report-heading">
+                <span>{{#str}}report_title, quizaccess_examguardian{{/str}}</span>
+                {{> quizaccess_examguardian/icon_guardian}}
+            </h2>
             <div class="small text-muted">
                 {{#str}}report_current_config, quizaccess_examguardian{{/str}}:
                 <span class="badge text-bg-secondary">{{modelabel}}</span>
@@ -24,6 +91,9 @@
                 {{^haslimit}}
                 <span class="ms-1">{{#str}}report_limit_none, quizaccess_examguardian{{/str}}</span>
                 {{/haslimit}}
+                {{#hasautoretention}}
+                <span class="ms-1">&middot; {{#str}}report_autodelete_label, quizaccess_examguardian, {{retentiondays}}{{/str}}</span>
+                {{/hasautoretention}}
                 {{#autoclose}}
                 <span class="badge text-bg-danger ms-1">{{#str}}report_autoclose_on, quizaccess_examguardian{{/str}}</span>
                 {{/autoclose}}
@@ -32,14 +102,16 @@
 
         <div class="d-flex flex-wrap gap-2">
             {{#hasrows}}
+            {{#canexport}}
             <a href="{{csvurl}}" class="btn btn-outline-primary btn-sm">
                 {{#str}}export_csv, quizaccess_examguardian{{/str}}
             </a>
-            {{#canmanage}}
+            {{/canexport}}
+            {{#canpurge}}
             <button type="button" class="btn btn-outline-danger btn-sm" data-action="eg-purge-logs">
                 {{#str}}purge_all_data, quizaccess_examguardian{{/str}}
             </button>
-            {{/canmanage}}
+            {{/canpurge}}
             {{/hasrows}}
         </div>
     </div>
@@ -58,13 +130,16 @@
     {{/loggingenabled}}
     {{/enabled}}
 
-    <div class="alert alert-info small mb-3 quizaccess-examguardian-multiline">
-        {{#str}}technical_honesty_note, quizaccess_examguardian{{/str}}
+    <div class="alert alert-info small mb-3 quizaccess-examguardian-honesty-note">
+        {{#honestyparagraphs}}
+        <p>{{text}}</p>
+        {{/honestyparagraphs}}
     </div>
 
     {{#hasrows}}
     <div class="table-responsive">
         <table class="table table-hover align-middle quizaccess-examguardian-table">
+            <caption class="visually-hidden">{{#str}}report_table_caption, quizaccess_examguardian{{/str}}</caption>
             <thead>
                 <tr>
                     <th scope="col" class="w-auto"><span class="visually-hidden">{{#str}}col_details, quizaccess_examguardian{{/str}}</span></th>
@@ -72,7 +147,7 @@
                         <a href="{{sortnameurl}}" class="quizaccess-examguardian-sort-link">
                             {{#str}}col_student, quizaccess_examguardian{{/str}}
                             {{#sortbyname}}
-                                {{#isasc}}&#9650;{{/isasc}}{{^isasc}}&#9660;{{/isasc}}
+                                <span aria-hidden="true">{{#isasc}}&#9650;{{/isasc}}{{^isasc}}&#9660;{{/isasc}}</span>
                             {{/sortbyname}}
                         </a>
                     </th>
@@ -80,7 +155,7 @@
                         <a href="{{sortviolationsurl}}" class="quizaccess-examguardian-sort-link">
                             {{#str}}col_violations, quizaccess_examguardian{{/str}}
                             {{#sortbyviolations}}
-                                {{#isasc}}&#9650;{{/isasc}}{{^isasc}}&#9660;{{/isasc}}
+                                <span aria-hidden="true">{{#isasc}}&#9650;{{/isasc}}{{^isasc}}&#9660;{{/isasc}}</span>
                             {{/sortbyviolations}}
                         </a>
                     </th>
@@ -90,7 +165,7 @@
             </thead>
             <tbody>
                 {{#rows}}
-                <tr data-region="eg-summary-row" data-attemptid="{{attemptid}}">
+                <tr class="quizaccess-examguardian-summary-row" data-region="eg-summary-row" data-attemptid="{{attemptid}}">
                     <td>
                         <button type="button"
                                 class="btn btn-sm btn-outline-secondary quizaccess-examguardian-expand-btn"
@@ -98,8 +173,20 @@
                                 data-attemptid="{{attemptid}}"
                                 aria-expanded="false"
                                 aria-controls="eg-detail-{{attemptid}}"
-                                aria-label="{{#str}}toggle_details, quizaccess_examguardian{{/str}}">
-                            <span data-role="chevron" aria-hidden="true">&#9654;</span>
+                                aria-label="{{#str}}toggle_details, quizaccess_examguardian{{/str}}: {{studentname}} ({{attemptlabel}})">
+                            <svg class="quizaccess-examguardian-chevron"
+                                 width="14"
+                                 height="14"
+                                 viewBox="0 0 16 16"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="2"
+                                 stroke-linecap="round"
+                                 stroke-linejoin="round"
+                                 aria-hidden="true"
+                                 focusable="false">
+                                <polyline points="6 3 11 8 6 13"></polyline>
+                            </svg>
                         </button>
                     </td>
                     <td class="fw-semibold">{{studentname}}</td>
@@ -118,7 +205,10 @@
                 <tr id="eg-detail-{{attemptid}}" class="quizaccess-examguardian-detail-row d-none" data-region="eg-detail-row" data-attemptid="{{attemptid}}">
                     <td colspan="5">
                         <div class="table-responsive">
-                            <table class="table table-sm table-bordered bg-white mb-0">
+                            <table class="table table-sm table-bordered quizaccess-examguardian-detail-table mb-0">
+                                <caption class="visually-hidden">
+                                    {{#str}}report_subtable_caption, quizaccess_examguardian{{/str}}: {{studentname}} ({{attemptlabel}})
+                                </caption>
                                 <thead>
                                     <tr>
                                         <th scope="col">{{#str}}col_datetime, quizaccess_examguardian{{/str}}</th>
@@ -137,7 +227,7 @@
                                         <td class="text-nowrap">{{timecreatedformatted}}</td>
                                         <td>{{eventlabel}}</td>
                                         <td class="text-nowrap">{{durationformatted}}</td>
-                                        <td data-region="eg-status-cell">
+                                        <td data-region="eg-status-cell" tabindex="-1">
                                             {{#isactive}}
                                             <span class="badge text-bg-danger">{{statuslabel}}</span>
                                             {{/isactive}}
@@ -149,7 +239,7 @@
                                             <div class="small text-muted mt-1">{{cancelledby}} ({{timecancelledformatted}})</div>
                                             {{/iscancelled}}
                                             {{#isinfo}}
-                                            <span class="badge text-bg-info text-white">{{statuslabel}}</span>
+                                            <span class="badge quizaccess-examguardian-badge-info">{{statuslabel}}</span>
                                             {{/isinfo}}
                                             {{#istechnical}}
                                             <span class="badge text-bg-dark">{{statuslabel}}</span>
@@ -167,11 +257,12 @@
                                         <td class="text-nowrap" data-region="eg-action-cell">
                                             {{#isactive}}
                                             <button type="button"
-                                                    class="btn btn-sm btn-outline-warning text-dark"
+                                                    class="btn btn-sm btn-warning"
                                                     data-action="eg-cancel-incident"
                                                     data-logid="{{id}}"
                                                     data-attemptid="{{attemptid}}">
                                                 {{#str}}cancel_incident_btn, quizaccess_examguardian{{/str}}
+                                                <span class="visually-hidden">({{eventlabel}}, {{timecreatedformatted}})</span>
                                             </button>
                                             {{/isactive}}
                                             {{^isactive}}

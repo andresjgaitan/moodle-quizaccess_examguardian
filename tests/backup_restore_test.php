@@ -43,6 +43,7 @@ final class backup_restore_test extends advanced_testcase {
             'examguardian_enabled' => 1,
             'examguardian_profilemode' => settings_manager::MODE_STRICT,
             'examguardian_logincidents' => 1,
+            'examguardian_retentiondays' => 1460,
             'examguardian_requirefullscreen' => 1,
             'examguardian_detectfocus' => 1,
             'examguardian_detectagents' => 0,
@@ -76,6 +77,7 @@ final class backup_restore_test extends advanced_testcase {
         $restored = settings_manager::get_quiz_settings((int) $newcm->instance);
         $this->assertNotNull($restored);
         $this->assertEquals(1, (int) $restored->enabled);
+        $this->assertEquals(1460, (int) $restored->retentiondays);
         $this->assertEquals(0, (int) $restored->detectagents);
         $this->assertEquals(7, (int) $restored->focusgrace);
         $this->assertEquals(25, (int) $restored->inactivityseconds);
@@ -85,5 +87,142 @@ final class backup_restore_test extends advanced_testcase {
         $this->assertEquals('Custom preflight notice', $restored->preflightmessage);
         $this->assertEquals('Custom auto-closed notice', $restored->closedmessage);
         $this->assertNull($restored->modalmessage);
+    }
+
+    /**
+     * Test that retentiondays = 0 is preserved on duplicate/restore and legacy records lacking
+     * retentiondays fall back to the current global default.
+     */
+    public function test_retentiondays_zero_and_legacy_fallback(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $quizgen = $this->getDataGenerator()->get_plugin_generator('mod_quiz');
+        $quiz = $quizgen->create_instance(['course' => $course->id]);
+
+        settings_manager::save_quiz_settings((object) [
+            'id' => $quiz->id,
+            'examguardian_enabled' => 1,
+            'examguardian_profilemode' => settings_manager::MODE_BALANCED,
+            'examguardian_logincidents' => 1,
+            'examguardian_retentiondays' => 0,
+        ]);
+
+        $newcm = \core_courseformat\formatactions::cm($course)->duplicate($quiz->cmid);
+        $restored = settings_manager::get_quiz_settings((int) $newcm->instance);
+        $this->assertNotNull($restored);
+        $this->assertSame(0, (int) $restored->retentiondays);
+
+        // Legacy backup payload without retentiondays must inherit the site global default.
+        set_config('retentiondays', 365, 'quizaccess_examguardian');
+        $normalised = settings_manager::normalise_record((object) [
+            'enabled' => 1,
+            'profilemode' => settings_manager::MODE_BALANCED,
+            'logincidents' => 1,
+        ], (int) $quiz->id);
+        $this->assertSame(365, (int) $normalised->retentiondays);
+    }
+
+    /**
+     * Test full course backup and restore with userinfo=true preserves attempt states and incident logs,
+     * and verify restore sanitises invalid status/duration values (SEC-10 / QA-14).
+     */
+    public function test_backup_restore_with_userinfo_and_validation(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+
+        $quizgen = $this->getDataGenerator()->get_plugin_generator('mod_quiz');
+        $quiz = $quizgen->create_instance([
+            'course' => $course->id,
+            'questionsperpage' => 0,
+            'grade' => 10.0,
+            'sumgrades' => 1,
+        ]);
+        $qgen = $this->getDataGenerator()->get_plugin_generator('core_question');
+        $cat = $qgen->create_question_category();
+        $saq = $qgen->create_question('shortanswer', null, ['category' => $cat->id]);
+        quiz_add_quiz_question($saq->id, $quiz);
+
+        settings_manager::save_quiz_settings((object) [
+            'id' => $quiz->id,
+            'examguardian_enabled' => 1,
+            'examguardian_profilemode' => settings_manager::MODE_BALANCED,
+            'examguardian_logincidents' => 1,
+            'examguardian_retentiondays' => 1460,
+            'examguardian_initialgrace' => 0,
+            'examguardian_maxwarnings' => 5,
+            'examguardian_autoclose' => 0,
+        ]);
+        $settings = settings_manager::get_effective_settings((int) $quiz->id);
+
+        $att = quiz_prepare_and_start_new_attempt(
+            \mod_quiz\quiz_settings::create($quiz->id, $student->id),
+            1,
+            null,
+            false,
+            [],
+            [],
+            $student->id,
+            1700000100
+        );
+        $attemptobj = \mod_quiz\quiz_attempt::create($att->id);
+        $sync = incident_manager::sync_attempt($attemptobj, $settings, 'tab-bk', 'focus_loss', 12, 1700000110, true);
+        incident_manager::submit_justification($sync['logid'], (int) $student->id, 'Backup test note', 1700000120);
+
+        // Execute course backup with userinfo = true.
+        $bc = new \backup_controller(
+            \backup::TYPE_1COURSE,
+            $course->id,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            2
+        );
+        $bc->get_plan()->get_setting('users')->set_value(true);
+        $bc->execute_plan();
+        $results = $bc->get_results();
+        $file = $results['backup_destination'];
+        $bc->destroy();
+
+        $backupid = \restore_controller::get_tempdir_name($course->id, 2);
+        $fb = get_file_packer('application/vnd.moodle.backup');
+        $fb->extract_to_pathname($file, make_backup_temp_directory($backupid));
+
+        // Restore into a brand-new course.
+        $newcourseid = \restore_dbops::create_new_course('Restored', 'RESTEG', $course->category);
+        $rc = new \restore_controller(
+            $backupid,
+            $newcourseid,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            2,
+            \backup::TARGET_NEW_COURSE
+        );
+        $rc->get_plan()->get_setting('users')->set_value(true);
+        $this->assertTrue($rc->execute_precheck());
+        $rc->execute_plan();
+        $rc->destroy();
+
+        $restoredquiz = $DB->get_record('quiz', ['course' => $newcourseid], '*', MUST_EXIST);
+        $restoredsettings = settings_manager::get_quiz_settings((int) $restoredquiz->id);
+        $this->assertNotNull($restoredsettings);
+        $this->assertEquals(1460, (int) $restoredsettings->retentiondays);
+
+        $restoredstates = $DB->get_records(settings_manager::TABLE_STATE, ['quizid' => $restoredquiz->id]);
+        $restoredlogs = $DB->get_records(settings_manager::TABLE_LOG, ['quizid' => $restoredquiz->id]);
+        $this->assertCount(1, $restoredstates);
+        $this->assertCount(1, $restoredlogs);
+        $restoredlog = reset($restoredlogs);
+        $this->assertEquals('focus_loss', $restoredlog->eventtype);
+        $this->assertEquals('Backup test note', $restoredlog->justification);
     }
 }

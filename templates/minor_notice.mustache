@@ -8,25 +8,44 @@
 
     @template quizaccess_examguardian/minor_notice
 
-    Brief semi-transparent dark overlay (optionally blurred on PrintScreen in review) for minor notices.
+    Brief blurred dark overlay for minor preventive notices and review page copy/capture reminders.
+
+    Example context (json):
+    {
+        "headertitle": "Hold on...",
+        "subtitle": "Action restricted",
+        "hasbadge": true,
+        "nocountbadge": "Reminder",
+        "message": "You tried to open the right-click menu.\n\nClick \"Understood\" to continue.",
+        "hasnocountnote": true,
+        "nocountnote": "This reminder does not count as an incident.",
+        "oklabel": "Understood"
+    }
 }}
-<div class="quizaccess-examguardian-overlay {{#blur}}quizaccess-examguardian-overlay-blur{{/blur}}"
+<div class="quizaccess-examguardian-overlay quizaccess-examguardian-overlay-blur"
      role="alertdialog"
      aria-modal="true"
      aria-labelledby="eg-minor-title"
+     aria-describedby="eg-minor-desc"
      data-region="eg-minor-overlay">
-    <div class="quizaccess-examguardian-dialog quizaccess-examguardian-dialog-minor">
+    <div class="quizaccess-examguardian-dialog quizaccess-examguardian-dialog-minor" tabindex="-1" data-region="eg-dialog">
         <div class="quizaccess-examguardian-dialog-header">
-            <h2 id="eg-minor-title" class="h5 mb-0">{{title}}</h2>
+            <div class="quizaccess-examguardian-dialog-header-main">
+                {{> quizaccess_examguardian/icon_guardian}}
+                <h2 id="eg-minor-title" class="h5 mb-0">{{headertitle}}</h2>
+            </div>
             {{#hasbadge}}
-            <span class="badge text-bg-info text-white">{{nocountbadge}}</span>
+            <span class="badge quizaccess-examguardian-badge-info">{{nocountbadge}}</span>
             {{/hasbadge}}
         </div>
         <div class="quizaccess-examguardian-dialog-body">
-            <p class="{{#hasnocountnote}}mb-2{{/hasnocountnote}}{{^hasnocountnote}}mb-0{{/hasnocountnote}}">{{message}}</p>
-            {{#hasnocountnote}}
-            <p class="small text-muted mb-0">{{nocountnote}}</p>
-            {{/hasnocountnote}}
+            <div id="eg-minor-desc">
+                <p class="quizaccess-examguardian-dialog-subtitle mb-2">{{subtitle}}</p>
+                <p class="quizaccess-examguardian-multiline {{#hasnocountnote}}mb-2{{/hasnocountnote}}{{^hasnocountnote}}mb-0{{/hasnocountnote}}">{{message}}</p>
+                {{#hasnocountnote}}
+                <p class="small text-muted mb-0">{{nocountnote}}</p>
+                {{/hasnocountnote}}
+            </div>
         </div>
         <div class="quizaccess-examguardian-dialog-footer">
             <button type="button" class="btn btn-primary" data-action="eg-close-minor">{{oklabel}}</button>

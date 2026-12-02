@@ -14,8 +14,9 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Teacher incident dashboard interactivity: expandable attempt rows, AJAX incident cancellation
- * (preserving audit history), and explicit confirmation modal for purging all quiz incident data.
+ * Teacher incident dashboard interactivity: expandable attempt rows, accessible AJAX incident cancellation
+ * (preserving audit history, restoring focus, and announcing live-region updates), and explicit confirmation
+ * modal for purging all quiz incident data.
  *
  * @module     quizaccess_examguardian/report
  * @copyright  2026 Andrés Gaitán <andresjgaitan@gmail.com>
@@ -29,19 +30,77 @@ import Notification from 'core/notification';
 import * as Str from 'core/str';
 
 /**
- * Map traffic-light level to Bootstrap 5 badge classes.
+ * Map traffic-light level to high-contrast encapsulated badge classes (ACC-04).
  *
  * @param {string} level 'danger', 'warning', or 'info'.
- * @returns {string}
+ * @returns {string} CSS classes for the badge element.
  */
 const badgeClassesForLevel = (level) => {
     if (level === 'danger') {
-        return 'badge text-bg-danger';
+        return 'badge quizaccess-examguardian-badge-danger';
     }
     if (level === 'warning') {
-        return 'badge text-bg-warning text-dark';
+        return 'badge quizaccess-examguardian-badge-warning';
     }
-    return 'badge text-bg-info text-white';
+    return 'badge quizaccess-examguardian-badge-info';
+};
+
+/**
+ * Map traffic-light level to its language string key without nested ternaries.
+ *
+ * @param {string} level 'danger', 'warning', or 'info'.
+ * @returns {string} Language string key.
+ */
+const labelKeyForLevel = (level) => {
+    if (level === 'danger') {
+        return 'level_limit_reached';
+    }
+    if (level === 'warning') {
+        return 'level_near_limit';
+    }
+    return 'level_low_info';
+};
+
+/**
+ * Update the incident row DOM after cancellation and move focus to statusCell for screen readers (ACC-06).
+ *
+ * @param {HTMLElement} root Report root container.
+ * @param {number} logId Cancelled incident log ID.
+ * @param {Object} response External API response payload.
+ */
+const updateCancelledIncidentRow = (root, logId, response) => {
+    const incidentRow = root.querySelector(`[data-region="eg-incident-row"][data-logid="${logId}"]`);
+    if (!incidentRow) {
+        return;
+    }
+
+    const statusCell = incidentRow.querySelector('[data-region="eg-status-cell"]');
+    if (statusCell) {
+        statusCell.textContent = '';
+        const badge = document.createElement('span');
+        badge.className = 'badge text-bg-secondary';
+        badge.textContent = response.statuslabel;
+        statusCell.appendChild(badge);
+
+        const meta = document.createElement('div');
+        meta.className = 'small text-muted mt-1';
+        meta.textContent = `${response.cancelledby} (${response.timecancelledformatted})`;
+        statusCell.appendChild(meta);
+    }
+
+    const actionCell = incidentRow.querySelector('[data-region="eg-action-cell"]');
+    if (actionCell) {
+        actionCell.textContent = '';
+        const dash = document.createElement('span');
+        dash.className = 'text-muted small';
+        dash.textContent = '\u2014';
+        actionCell.appendChild(dash);
+    }
+
+    if (statusCell) {
+        statusCell.setAttribute('tabindex', '-1');
+        statusCell.focus();
+    }
 };
 
 /**
@@ -54,24 +113,39 @@ export const init = () => {
     }
 
     const cmid = Number(root.dataset.cmid || 0);
+    const liveRegion = root.querySelector('[data-region="eg-report-live"]');
 
-    // 1. Expand / collapse detail rows.
-    root.addEventListener('click', (e) => {
-        const toggleBtn = e.target.closest('[data-action="eg-toggle-detail"]');
-        if (!toggleBtn) {
+    // 1. Expand / collapse detail rows via toggle button or clicking anywhere on the summary row.
+    const toggleDetailForRow = (summaryRow) => {
+        if (!summaryRow) {
             return;
         }
-        const attemptId = toggleBtn.dataset.attemptid;
+        const attemptId = Number(summaryRow.dataset.attemptid || 0);
+        if (!attemptId) {
+            return;
+        }
         const detailRow = root.querySelector(`[data-region="eg-detail-row"][data-attemptid="${attemptId}"]`);
         if (!detailRow) {
             return;
         }
         const expanded = detailRow.classList.toggle('d-none') === false;
-        toggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-        const chevron = toggleBtn.querySelector('[data-role="chevron"]');
-        if (chevron) {
-            chevron.textContent = expanded ? '\u25BC' : '\u25B6';
+        const toggleBtn = summaryRow.querySelector('[data-action="eg-toggle-detail"]');
+        if (toggleBtn) {
+            toggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
         }
+    };
+
+    root.addEventListener('click', (e) => {
+        const toggleBtn = e.target.closest('[data-action="eg-toggle-detail"]');
+        if (toggleBtn) {
+            toggleDetailForRow(toggleBtn.closest('[data-region="eg-summary-row"]'));
+            return;
+        }
+        const summaryRow = e.target.closest('tr[data-region="eg-summary-row"]');
+        if (!summaryRow || e.target.closest('a, button, input, select, textarea')) {
+            return;
+        }
+        toggleDetailForRow(summaryRow);
     });
 
     // 2. Cancel / discount a violation without deleting the record.
@@ -80,9 +154,9 @@ export const init = () => {
         if (!cancelBtn) {
             return;
         }
-        const logId = Number(cancelBtn.dataset.logid);
-        const attemptId = cancelBtn.dataset.attemptid;
-        if (!logId) {
+        const logId = Number(cancelBtn.dataset.logid || 0);
+        const attemptId = Number(cancelBtn.dataset.attemptid || 0);
+        if (!logId || !attemptId) {
             return;
         }
 
@@ -93,33 +167,8 @@ export const init = () => {
                 args: {logid: logId},
             }])[0];
 
-            const incidentRow = root.querySelector(`[data-region="eg-incident-row"][data-logid="${logId}"]`);
-            if (incidentRow) {
-                const statusCell = incidentRow.querySelector('[data-region="eg-status-cell"]');
-                if (statusCell) {
-                    statusCell.textContent = '';
-                    const badge = document.createElement('span');
-                    badge.className = 'badge text-bg-secondary';
-                    badge.textContent = response.statuslabel;
-                    statusCell.appendChild(badge);
+            updateCancelledIncidentRow(root, logId, response);
 
-                    const meta = document.createElement('div');
-                    meta.className = 'small text-muted mt-1';
-                    meta.textContent = `${response.cancelledby} (${response.timecancelledformatted})`;
-                    statusCell.appendChild(meta);
-                }
-
-                const actionCell = incidentRow.querySelector('[data-region="eg-action-cell"]');
-                if (actionCell) {
-                    actionCell.textContent = '';
-                    const dash = document.createElement('span');
-                    dash.className = 'text-muted small';
-                    dash.textContent = '\u2014';
-                    actionCell.appendChild(dash);
-                }
-            }
-
-            // Update violation counter and traffic-light badge on summary row.
             const summaryBadge = root.querySelector(`[data-region="eg-violation-badge"][data-attemptid="${attemptId}"]`);
             if (summaryBadge) {
                 summaryBadge.className = badgeClassesForLevel(response.level);
@@ -127,14 +176,19 @@ export const init = () => {
                 if (countEl) {
                     countEl.textContent = String(response.activecount);
                 }
-                const labelKey = response.level === 'danger'
-                    ? 'level_limit_reached'
-                    : (response.level === 'warning' ? 'level_near_limit' : 'level_low_info');
-                const levelText = await Str.get_string(labelKey, 'quizaccess_examguardian');
+                const levelText = await Str.get_string(labelKeyForLevel(response.level), 'quizaccess_examguardian');
                 const labelEl = summaryBadge.querySelector('[data-role="levellabel"]');
                 if (labelEl) {
                     labelEl.textContent = levelText;
                 }
+            }
+
+            if (liveRegion) {
+                const announcement = await Str.get_string('report_live_cancelled', 'quizaccess_examguardian', {
+                    status: response.statuslabel,
+                    activecount: response.activecount,
+                });
+                liveRegion.textContent = announcement;
             }
         } catch (err) {
             cancelBtn.disabled = false;
@@ -142,7 +196,7 @@ export const init = () => {
         }
     });
 
-    // 3. Delete all stored incident data for this quiz (with explicit confirmation modal).
+    // 3. Delete all stored incident data for this quiz (with explicit confirmation modal & focus return).
     const purgeBtn = root.querySelector('[data-action="eg-purge-logs"]');
     if (purgeBtn && cmid > 0) {
         purgeBtn.addEventListener('click', async() => {
@@ -157,7 +211,7 @@ export const init = () => {
                     title: strings[0],
                     body: strings[1],
                     buttons: {
-                        delete: strings[2],
+                        'delete': strings[2],
                     },
                     show: true,
                     removeOnClose: true,
@@ -173,6 +227,10 @@ export const init = () => {
                     } catch (err) {
                         Notification.exception(err);
                     }
+                });
+
+                modal.getRoot().on(ModalEvents.hidden, () => {
+                    purgeBtn.focus();
                 });
             } catch (err) {
                 Notification.exception(err);

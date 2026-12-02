@@ -14,60 +14,104 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Active client-side supervision monitor during in-progress Moodle quiz attempts.
+ * Active client-side supervision orchestrator during in-progress Moodle quiz attempts
+ * and lightweight student-only anti-copy/capture protection on review.php.
  *
- * Implements clean normal UI, minor dark overlays, blurred dark modals for major/inactivity/reentry,
- * legitimate answer & drag-and-drop exclusions, guided multipage fullscreen re-entry,
- * styled console message, server heartbeat, and authoritative auto-close handling.
+ * Delegates modal/focus management to quizaccess_examguardian/overlay and
+ * server/BroadcastChannel sync to quizaccess_examguardian/session_sync.
  *
  * @module     quizaccess_examguardian/monitor
  * @copyright  2026 Andrés Gaitán <andresjgaitan@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import Ajax from 'core/ajax';
 import * as Str from 'core/str';
-import Templates from 'core/templates';
 import * as AgentDetector from 'quizaccess_examguardian/agent_detector';
+import {
+    createOverlayController,
+    formatStr,
+    getPageContainer,
+    playAlertSound,
+    renderTemplateNode,
+    safeSameOriginUrl,
+    setPageOverlayState,
+    trapFocus,
+} from 'quizaccess_examguardian/overlay';
+import {createSessionSync, getTabToken} from 'quizaccess_examguardian/session_sync';
 
 const OVERLAY_COOLDOWN_MS = 8000;
 const AGENT_CHECK_COOLDOWN_MS = 15000;
 const AGENT_CHECK_INTERVAL_MS = 10000;
 const CLIENT_DEBOUNCE_MS = 1800;
+const IFRAME_BLUR_CHECK_MS = 50;
+
+const CHAINABLE_OVER_MODAL = {
+    minor: ['focus_loss', 'devtools', 'print', 'overlay', 'automation_agent', 'duplicate_session'],
+    major: ['focus_loss', 'devtools', 'print', 'overlay', 'automation_agent', 'duplicate_session'],
+    inactivity: ['focus_loss', 'devtools', 'print', 'overlay', 'automation_agent', 'duplicate_session'],
+    reentry: ['devtools', 'print', 'overlay', 'automation_agent', 'duplicate_session'],
+    network: ['devtools', 'print'],
+};
 
 /**
- * Generate or retrieve a per-tab session token stored in sessionStorage (isolated per browser tab).
+ * Determine whether a candidate event type may trigger over the currently active modal
+ * according to the compatibility matrix.
  *
- * @param {number} attemptId Quiz attempt ID.
- * @returns {string}
+ * @param {Object} state Shared monitor state.
+ * @param {string} eventType Candidate event type code.
+ * @returns {boolean} True when the event is allowed to trigger right now.
  */
-const getTabToken = (attemptId) => {
-    const key = `examguardian_tab_${attemptId}`;
-    try {
-        let token = window.sessionStorage.getItem(key);
-        if (!token) {
-            const bytes = new Uint8Array(16);
-            if (window.crypto && window.crypto.getRandomValues) {
-                window.crypto.getRandomValues(bytes);
-            } else {
-                for (let i = 0; i < bytes.length; i++) {
-                    bytes[i] = Math.floor(Math.random() * 256);
-                }
-            }
-            token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-            window.sessionStorage.setItem(key, token);
-        }
-        return token;
-    } catch (e) {
-        return `fallback_${attemptId}_${Date.now()}`;
+const canEventTriggerOverActiveModal = (state, eventType) => {
+    if (state.finished || state.triggerInFlight) {
+        return false;
+    }
+    if (!state.overlayOpen) {
+        return true;
+    }
+    if (state.modalKind === 'closed') {
+        return false;
+    }
+    const allowed = CHAINABLE_OVER_MODAL[state.modalKind];
+    return Array.isArray(allowed) && allowed.includes(eventType);
+};
+
+/**
+ * Exit browser fullscreen cleanly when an attempt finishes, ignoring browser rejections.
+ */
+const exitFullscreenSafely = () => {
+    if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+        document.exitFullscreen().catch(() => null);
     }
 };
+
+const MONITOR_STRING_KEYS = [
+    'modal_header_common', 'modal_common_tracking_note',
+    'minor_notice_title', 'minor_nocount_badge', 'minor_nocount_note', 'btn_understood',
+    'minor_msg_right_click', 'minor_msg_selection', 'minor_msg_paste',
+    'modal_title_warning', 'modal_title_grace', 'modal_title_deterrent', 'modal_title_closed',
+    'modal_title_inactivity', 'modal_title_fullscreen_reentry', 'modal_title_network',
+    'modal_badge_grace', 'modal_badge_deterrent', 'modal_badge_closed', 'modal_badge_inactivity',
+    'modal_badge_reentry', 'modal_badge_network', 'modal_badge_counter', 'modal_badge_limit_exceeded',
+    'modal_body_grace', 'modal_body_deterrent', 'modal_body_remaining', 'modal_body_no_autoclose',
+    'modal_body_limit_reached_no_autoclose', 'modal_body_closed', 'modal_body_reentry', 'modal_body_network',
+    'modal_remaining_bold', 'modal_remaining_tail',
+    'btn_return_test', 'btn_continue_review', 'btn_enter_fullscreen_continue', 'btn_submit_and_return',
+    'justification_link', 'justification_label', 'justification_placeholder',
+    'justification_timer_note', 'justification_art9_note',
+    'justification_chars_remaining', 'justification_chars_limit',
+    'event_focus_loss', 'event_fullscreen_exit', 'event_copy_cut', 'event_print',
+    'event_printscreen', 'event_devtools', 'event_overlay', 'event_automation_agent',
+    'event_duplicate_session', 'event_inactivity',
+    'event_desc_focus_loss', 'event_desc_fullscreen_exit', 'event_desc_inactivity', 'event_desc_copy_cut', 'event_desc_print',
+    'event_desc_printscreen', 'event_desc_devtools', 'event_desc_overlay', 'event_desc_automation_agent',
+    'event_desc_duplicate_session', 'focus_return_prompt',
+];
 
 /**
  * Determine whether an event target is an editable student answer field (essay, shortanswer, TinyMCE/Atto).
  *
  * @param {EventTarget|null} target DOM element.
- * @returns {boolean}
+ * @returns {boolean} True if target is an editable student answer input or ExamGuardian overlay.
  */
 const isEditableAnswerTarget = (target) => {
     if (!target || !(target instanceof Element)) {
@@ -77,10 +121,7 @@ const isEditableAnswerTarget = (target) => {
         return true;
     }
     const tag = target.tagName.toLowerCase();
-    if (tag === 'input' || tag === 'textarea' || tag === 'select') {
-        return true;
-    }
-    if (target.isContentEditable) {
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable) {
         return true;
     }
     return Boolean(target.closest(
@@ -89,11 +130,10 @@ const isEditableAnswerTarget = (target) => {
 };
 
 /**
- * Determine whether a target belongs to Moodle native interactive drag-and-drop question types
- * (ddwtos, ddimageortext, ddmarker, ordering) that must never be blocked.
+ * Determine whether a target belongs to Moodle native interactive drag-and-drop question types.
  *
  * @param {EventTarget|null} target DOM element.
- * @returns {boolean}
+ * @returns {boolean} True when target is inside a drag-and-drop or ordering question.
  */
 const isDragAndDropQuestionTarget = (target) => {
     if (!target || !(target instanceof Element)) {
@@ -106,11 +146,10 @@ const isDragAndDropQuestionTarget = (target) => {
 };
 
 /**
- * Determine whether a target belongs to an interactive UI control (links, buttons, flags, quiz nav, overlays)
- * that should never trigger false text-selection or drag notices on a click or tiny pointer jitter.
+ * Determine whether a target belongs to an interactive UI control that should never trigger false notices.
  *
  * @param {EventTarget|null} target DOM element.
- * @returns {boolean}
+ * @returns {boolean} True when target is an interactive control.
  */
 const isInteractiveControlTarget = (target) => {
     if (!target || !(target instanceof Element)) {
@@ -121,6 +160,31 @@ const isInteractiveControlTarget = (target) => {
         '[role="button"], [role="link"], .qnbutton, .mod_quiz-next-nav, .mod_quiz-prev-nav, ' +
         '[data-region="eg-major-overlay"], [data-region="eg-minor-overlay"]'
     ));
+};
+
+/**
+ * Check whether browser focus moved into a same-origin iframe belonging to the quiz (e.g. TinyMCE editor).
+ *
+ * @param {HTMLElement|null} pageContainer Top-level Moodle page wrapper.
+ * @returns {boolean} True when document.activeElement is a same-origin quiz/editor iframe.
+ */
+const isFocusInsideQuizIframe = (pageContainer) => {
+    const active = document.activeElement;
+    if (!active || active.tagName !== 'IFRAME') {
+        return false;
+    }
+    const inQuizForm = Boolean(active.closest(
+        '#responseform, .tox-tinymce, .tox-edit-area, .editor_atto, .editor_atto_wrap'
+    ));
+    const inPage = Boolean(pageContainer && pageContainer.contains(active));
+    if (!inQuizForm && !inPage) {
+        return false;
+    }
+    try {
+        return Boolean(active.contentDocument);
+    } catch (e) {
+        return false;
+    }
 };
 
 /**
@@ -139,22 +203,27 @@ const printConsoleMessage = (title, message) => {
 };
 
 /**
- * Check if a newly injected fixed element looks like a third-party browser extension floating overlay.
+ * Check whether a newly injected fixed element looks like a third-party browser extension overlay.
  *
- * @param {Element} node Candidate DOM element.
- * @returns {boolean}
+ * Explicitly preserves assistive technology live regions (role="status", role="alert", aria-live) (AT-02).
+ *
+ * @param {Node} node Candidate DOM node.
+ * @returns {boolean} True when the node matches suspicious external floating panel heuristics.
  */
 const isSuspiciousExternalOverlay = (node) => {
     if (!(node instanceof HTMLElement)) {
         return false;
     }
-    // Ignore ExamGuardian, Moodle core, Bootstrap, and TinyMCE elements.
+    const role = (node.getAttribute('role') || '').toLowerCase();
+    if (role === 'status' || role === 'alert' || node.hasAttribute('aria-live')) {
+        return false;
+    }
     if (
         node.id === 'page' ||
         node.id === 'page-wrapper' ||
         node.classList.contains('quizaccess-examguardian-overlay') ||
         node.closest('.quizaccess-examguardian-overlay, #page, .modal, .popover, .tooltip, .toast, ' +
-            '.moodle-dialogue, .tox, .tox-tinymce-aux, .yui3-widget')
+            '.moodle-dialogue, .tox, .tox-tinymce-aux, .yui3-widget, [aria-live], [role="status"], [role="alert"]')
     ) {
         return false;
     }
@@ -168,26 +237,72 @@ const isSuspiciousExternalOverlay = (node) => {
 };
 
 /**
+ * Load all monitor strings in a single core/str batch request.
+ *
+ * @returns {Promise<Object>} Keyed strings map.
+ */
+const loadMonitorStrings = async() => {
+    const strMap = {};
+    try {
+        const fetched = await Str.get_strings(
+            MONITOR_STRING_KEYS.map((key) => ({key, component: 'quizaccess_examguardian'}))
+        );
+        MONITOR_STRING_KEYS.forEach((key, idx) => {
+            strMap[key] = fetched[idx];
+        });
+    } catch (e) {
+        MONITOR_STRING_KEYS.forEach((key) => {
+            strMap[key] = key;
+        });
+    }
+    return strMap;
+};
+
+/**
+ * Check whether a keyboard event matches a DevTools / source-inspection shortcut (ACC-07).
+ *
+ * Excludes Ctrl/Cmd+U inside editable answer targets (underline in TinyMCE/Atto)
+ * and requires F12 without modifiers.
+ *
+ * @param {KeyboardEvent} e Keyboard event.
+ * @returns {boolean} True if event is a blocked inspection shortcut.
+ */
+const isDevToolsShortcut = (e) => {
+    const key = (e.key || '').toLowerCase();
+    const ctrlOrMeta = e.ctrlKey || e.metaKey;
+    const bareF12 = e.key === 'F12' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+    const inspectorCombo = (ctrlOrMeta && e.shiftKey && ['i', 'j', 'c'].includes(key)) ||
+        (e.metaKey && e.altKey && ['i', 'j', 'c'].includes(key));
+    const viewSourceCombo = ctrlOrMeta && !e.shiftKey && !e.altKey && key === 'u' && !isEditableAnswerTarget(e.target);
+
+    return bareF12 || inspectorCombo || viewSourceCombo;
+};
+
+/**
  * Lightweight anti-copy/capture protection exclusively for students on review.php.
  *
- * Blocks copy, cut, text selection/drag, right-click, print/PDF, PrintScreen (with blur),
- * and DevTools shortcuts without fullscreen, focus tracking, inactivity, heartbeat, or DB writes.
+ * Shares accessible focus trap and Escape dismissal from overlay.js without DB writes.
  *
- * @param {HTMLElement|null} pageContainer Main Moodle page container.
+ * @param {HTMLElement|null} pageContainer Top-level Moodle page wrapper.
+ * @param {Object} config Monitor configuration payload.
  */
-const initReviewProtection = async(pageContainer) => {
+const initReviewProtection = async(pageContainer, config) => {
+    exitFullscreenSafely();
+
     let labels = {
+        header: 'Hold on...',
         title: 'Action restricted',
         message: 'You cannot copy this information.',
         ok: 'Understood',
     };
     try {
         const fetched = await Str.get_strings([
+            {key: 'modal_header_common', component: 'quizaccess_examguardian'},
             {key: 'minor_notice_title', component: 'quizaccess_examguardian'},
             {key: 'review_copy_blocked', component: 'quizaccess_examguardian'},
             {key: 'btn_understood', component: 'quizaccess_examguardian'},
         ]);
-        labels = {title: fetched[0], message: fetched[1], ok: fetched[2]};
+        labels = {header: fetched[0], title: fetched[1], message: fetched[2], ok: fetched[3]};
     } catch (e) {
         // Keep fallback labels.
     }
@@ -197,21 +312,7 @@ const initReviewProtection = async(pageContainer) => {
     let previousFocus = null;
     let lastShownAt = 0;
     let lastMouseButton = -1;
-
-    const setBackgroundState = (active, withBlur) => {
-        if (!pageContainer) {
-            return;
-        }
-        if (active) {
-            pageContainer.setAttribute('inert', '');
-            if (withBlur) {
-                pageContainer.classList.add('quizaccess-examguardian-content-blurred');
-            }
-        } else {
-            pageContainer.removeAttribute('inert');
-            pageContainer.classList.remove('quizaccess-examguardian-content-blurred');
-        }
-    };
+    let selectionDrag = {active: false, notified: false, x: 0, y: 0};
 
     const closeNotice = () => {
         if (overlayEl) {
@@ -219,60 +320,54 @@ const initReviewProtection = async(pageContainer) => {
             overlayEl = null;
         }
         overlayOpen = false;
-        setBackgroundState(false, false);
+        setPageOverlayState(pageContainer, false, false);
         if (previousFocus && typeof previousFocus.focus === 'function') {
             try {
                 previousFocus.focus();
             } catch (e) {
-                // Ignore focus error.
+                // Ignore focus restoration error.
             }
         }
         previousFocus = null;
     };
 
-    const showReviewNotice = async(withBlur = false) => {
+    const showReviewNotice = async() => {
         const now = Date.now();
         if (overlayOpen || (now - lastShownAt) < CLIENT_DEBOUNCE_MS) {
             return;
         }
         lastShownAt = now;
-        if (withBlur) {
-            setBackgroundState(true, true);
-        }
+        setPageOverlayState(pageContainer, true, true);
 
         try {
-            const {html} = await Templates.renderForPromise('quizaccess_examguardian/minor_notice', {
-                title: labels.title,
+            const node = await renderTemplateNode('quizaccess_examguardian/minor_notice', {
+                headertitle: labels.header,
+                subtitle: labels.title,
                 message: labels.message,
                 oklabel: labels.ok,
                 hasbadge: false,
                 hasnocountnote: false,
-                blur: withBlur,
             });
-            const wrapper = document.createElement('div');
-            wrapper.innerHTML = html;
-            const node = wrapper.firstElementChild;
             if (!node) {
-                setBackgroundState(false, false);
+                setPageOverlayState(pageContainer, false, false);
                 return;
             }
             previousFocus = document.activeElement;
             overlayOpen = true;
             overlayEl = node;
-            setBackgroundState(true, withBlur);
+            setPageOverlayState(pageContainer, true, true);
             document.body.appendChild(node);
+            playAlertSound((config && config.soundurl) || '');
+            trapFocus(node, closeNotice);
 
             const btn = node.querySelector('[data-action="eg-close-minor"]');
             if (btn) {
-                btn.focus();
                 btn.addEventListener('click', closeNotice);
             }
         } catch (e) {
-            setBackgroundState(false, false);
+            setPageOverlayState(pageContainer, false, false);
         }
     };
-
-    let selectionDrag = {active: false, notified: false, x: 0, y: 0};
 
     document.addEventListener('mousedown', (e) => {
         lastMouseButton = e.button;
@@ -289,747 +384,205 @@ const initReviewProtection = async(pageContainer) => {
         }
         if (Math.hypot(e.clientX - selectionDrag.x, e.clientY - selectionDrag.y) >= 12) {
             selectionDrag.notified = true;
-            showReviewNotice(false);
+            showReviewNotice();
         }
     }, {passive: true});
 
     document.addEventListener('mouseup', () => {
         selectionDrag.active = false;
     }, true);
-
     window.addEventListener('blur', () => {
         selectionDrag.active = false;
     });
 
     document.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        showReviewNotice(false);
+        if (overlayOpen) {
+            return;
+        }
+        showReviewNotice();
     });
-
     document.addEventListener('selectstart', (e) => {
-        if (lastMouseButton === 2 || isInteractiveControlTarget(e.target)) {
-            return;
+        if (lastMouseButton !== 2 && !isInteractiveControlTarget(e.target)) {
+            e.preventDefault();
         }
-        e.preventDefault();
     });
-
     document.addEventListener('dragstart', (e) => {
-        if (isInteractiveControlTarget(e.target)) {
-            return;
+        if (!isInteractiveControlTarget(e.target)) {
+            e.preventDefault();
+            showReviewNotice();
         }
-        e.preventDefault();
-        showReviewNotice(false);
     });
 
     const onCopyCut = (e) => {
         e.preventDefault();
-        showReviewNotice(false);
+        showReviewNotice();
     };
     document.addEventListener('copy', onCopyCut);
     document.addEventListener('cut', onCopyCut);
-
     window.addEventListener('beforeprint', () => {
-        showReviewNotice(false);
+        showReviewNotice();
     });
 
     document.addEventListener('keydown', (e) => {
         const key = (e.key || '').toLowerCase();
         const ctrlOrMeta = e.ctrlKey || e.metaKey;
-
         if (e.key === 'PrintScreen' || e.code === 'PrintScreen') {
-            showReviewNotice(true);
+            showReviewNotice();
             return;
         }
-
-        const blockedCombo =
-            e.key === 'F12' ||
-            (ctrlOrMeta && ['c', 'x', 'p', 'u'].includes(key)) ||
-            (ctrlOrMeta && e.shiftKey && ['i', 'j', 'c'].includes(key)) ||
-            (e.metaKey && e.altKey && ['i', 'j', 'c'].includes(key));
-
-        if (blockedCombo) {
+        if (isDevToolsShortcut(e) || (ctrlOrMeta && ['c', 'x', 'p', 's'].includes(key))) {
             e.preventDefault();
-            showReviewNotice(false);
+            showReviewNotice();
+            return;
+        }
+        if (ctrlOrMeta && key === 'a' && !isEditableAnswerTarget(e.target)) {
+            e.preventDefault();
+            showReviewNotice();
         }
     });
-
     document.addEventListener('keyup', (e) => {
         if (e.key === 'PrintScreen' || e.code === 'PrintScreen') {
-            showReviewNotice(true);
+            showReviewNotice();
         }
     });
 };
 
 /**
- * Initialise ExamGuardian monitoring on an active quiz attempt page (or lightweight review protection).
+ * Build modal options for an active major violation (warning, grace, deterrent, or auto-closed).
  *
- * @param {string} configElementId DOM ID of the hidden element holding JSON supervision settings.
+ * @param {Object} params Parameters for constructing modal options.
+ * @param {Object} params.config Monitor configuration payload.
+ * @param {Object} params.state Shared monitor state.
+ * @param {Object} params.strMap Localised strings map.
+ * @param {string} params.eventType Whitelisted event type code.
+ * @param {string} params.recordedStatus Recorded status ('active', 'grace', 'info').
+ * @param {number} params.logId Inserted incident log ID.
+ * @param {Function} params.returnToTestAction Callback to return to the exam.
+ * @returns {Object} Options object for showMajorModal().
  */
-export const init = async(configElementId) => {
-    const dataEl = document.getElementById(configElementId || 'quizaccess-examguardian-monitor-data');
-    if (!dataEl || !dataEl.dataset.config) {
-        return;
-    }
-    let config;
-    try {
-        config = JSON.parse(dataEl.dataset.config);
-    } catch (e) {
-        return;
-    }
-    dataEl.remove();
+const buildMajorModalOptions = ({config, state, strMap, eventType, recordedStatus, logId, returnToTestAction}) => {
+    const eventTitle = strMap[`event_${eventType}`] || eventType;
+    const eventDescription = strMap[`event_desc_${eventType}`] || '';
+    const trackingNote = config.logincidents
+        ? ((config.messages && config.messages.modal) || strMap.modal_common_tracking_note || '')
+        : '';
+    const returnPrompt = strMap.modal_body_remaining;
 
-    const pageContainer = document.getElementById('page') || document.getElementById('page-wrapper');
-
-    // Review & feedback page mode: student-only anti-copy/capture protection with zero DB logging or penalties.
-    if (config.reviewonly) {
-        await initReviewProtection(pageContainer);
-        return;
-    }
-
-    const attemptId = Number(config.attemptid);
-    const tabToken = getTabToken(attemptId);
-
-    // Immediately blur questions on page load if fullscreen is required and not yet active (no visual flash).
-    if (config.requirefullscreen && !document.fullscreenElement && pageContainer) {
-        pageContainer.setAttribute('inert', '');
-        pageContainer.classList.add('quizaccess-examguardian-content-blurred');
+    if (state.finished) {
+        return {
+            modalKind: 'closed',
+            headerTitle: strMap.modal_header_common,
+            title: strMap.modal_title_closed,
+            badgeText: strMap.modal_badge_closed,
+            badgeClass: 'text-bg-danger',
+            eventTitle,
+            eventDescription,
+            bodyText: (config.messages && config.messages.closed) || strMap.modal_body_closed,
+            primaryLabel: strMap.btn_continue_review,
+            allowJustification: true,
+            logId,
+            onPrimary: () => {
+                exitFullscreenSafely();
+                window.location.href = safeSameOriginUrl(state.reviewUrl);
+            },
+        };
     }
 
-    // Volatile storage keys used only when logincidents is disabled.
-    const volatileCountKey = `examguardian_vcount_${attemptId}`;
-    const volatileGraceKey = `examguardian_vgrace_${attemptId}`;
-
-    const state = {
-        activeCount: Number(config.activecount) || 0,
-        graceUsed: Boolean(config.graceused),
-        finished: false,
-        reviewUrl: config.reviewurl || '',
-        overlayOpen: false,
-        currentOverlayEl: null,
-        previousFocus: null,
-        isInternalNav: false,
-        focusLostAt: null,
-        focusTimer: null,
-        lastActivityAt: Date.now(),
-        lastEventTimes: {},
-        lastOverlayDetectAt: 0,
-        lastAgentDetectAt: 0,
-        consecutiveHeartbeatFails: 0,
-        networkAlertShown: false,
-        currentLogId: 0,
-        volatileNotified: false,
-        modalKind: 'none',
-        triggerInFlight: false,
-        modalClosedAt: 0,
-        lastMajorEventType: '',
-    };
-
-    /**
-     * Check whether a blocking modal is currently open or an incident request is already in flight.
-     *
-     * Prevents cascading violations while the student is reading/reacting to an open modal.
-     *
-     * @returns {boolean}
-     */
-    const isBlockingModalActive = () => (
-        state.finished ||
-        state.triggerInFlight ||
-        (state.overlayOpen && state.modalKind !== 'minor')
-    );
-
-    if (!config.logincidents) {
-        try {
-            state.activeCount = parseInt(window.sessionStorage.getItem(volatileCountKey), 10) || 0;
-            state.graceUsed = window.sessionStorage.getItem(volatileGraceKey) === '1';
-        } catch (e) {
-            // Keep default 0/false.
-        }
+    if (config.isdeterrent || recordedStatus === 'info') {
+        return {
+            modalKind: 'major',
+            headerTitle: strMap.modal_header_common,
+            title: strMap.modal_title_deterrent,
+            badgeText: strMap.modal_badge_deterrent,
+            badgeClass: 'quizaccess-examguardian-badge-info',
+            eventTitle,
+            eventDescription,
+            trackingNote,
+            statusNote: strMap.modal_body_deterrent,
+            bodyText: returnPrompt,
+            primaryLabel: strMap.btn_return_test,
+            allowJustification: true,
+            logId,
+            onPrimary: returnToTestAction,
+        };
     }
 
-    // Preload all required localised strings in a single core/str request.
-    const stringKeys = [
-        'minor_notice_title', 'minor_nocount_badge', 'minor_nocount_note', 'btn_understood',
-        'minor_msg_right_click', 'minor_msg_selection', 'minor_msg_paste',
-        'modal_title_warning', 'modal_title_grace', 'modal_title_deterrent', 'modal_title_closed',
-        'modal_title_inactivity', 'modal_title_fullscreen_reentry', 'modal_title_network',
-        'modal_badge_grace', 'modal_badge_deterrent', 'modal_badge_closed', 'modal_badge_inactivity',
-        'modal_badge_reentry', 'modal_badge_network', 'modal_badge_counter', 'modal_badge_limit_exceeded',
-        'modal_body_grace', 'modal_body_deterrent', 'modal_body_remaining', 'modal_body_no_autoclose',
-        'modal_body_limit_reached_no_autoclose', 'modal_body_closed', 'modal_body_reentry', 'modal_body_network',
-        'btn_return_test', 'btn_continue_review', 'btn_enter_fullscreen_continue', 'btn_submit_and_return',
-        'justification_link', 'justification_label', 'justification_placeholder',
-        'justification_timer_note', 'justification_art9_note',
-        'event_focus_loss', 'event_fullscreen_exit', 'event_copy_cut', 'event_print',
-        'event_printscreen', 'event_devtools', 'event_overlay', 'event_automation_agent',
-        'event_duplicate_session', 'event_inactivity',
-    ];
-
-    const strMap = {};
-    try {
-        const fetched = await Str.get_strings(
-            stringKeys.map((key) => ({key, component: 'quizaccess_examguardian'}))
-        );
-        stringKeys.forEach((key, idx) => {
-            strMap[key] = fetched[idx];
-        });
-    } catch (e) {
-        stringKeys.forEach((key) => {
-            strMap[key] = key;
-        });
+    if (recordedStatus === 'grace') {
+        return {
+            modalKind: 'major',
+            headerTitle: strMap.modal_header_common,
+            title: strMap.modal_title_grace,
+            badgeText: strMap.modal_badge_grace,
+            badgeClass: 'text-bg-warning text-dark',
+            eventTitle,
+            eventDescription,
+            trackingNote,
+            statusNote: strMap.modal_body_grace,
+            bodyText: returnPrompt,
+            primaryLabel: strMap.btn_return_test,
+            allowJustification: true,
+            logId,
+            onPrimary: returnToTestAction,
+        };
     }
 
-    /**
-     * Format a Moodle {$a} or {$a->prop} placeholder string on the client.
-     *
-     * @param {string} template String template.
-     * @param {Object|string|number} data Replacement value(s).
-     * @returns {string}
-     */
-    const formatStr = (template, data) => {
-        if (!template) {
-            return '';
-        }
-        if (typeof data === 'object' && data !== null) {
-            return Object.entries(data).reduce(
-                (acc, [k, v]) => acc.replace(new RegExp(`\\{\\$a->${k}\\}`, 'g'), String(v)),
-                template
-            );
-        }
-        return template.replace(/\{\$a\}/g, String(data));
-    };
+    const max = Number(config.maxwarnings) || 0;
+    const remaining = max > 0 ? Math.max(0, max - state.activeCount) : -1;
+    const limitReachedNoAutoClose = max > 0 && !config.autoclose && state.activeCount >= max;
 
-    /**
-     * Check if a recent client-side duplicate of this event occurred.
-     *
-     * @param {string} eventType Event code.
-     * @returns {boolean}
-     */
-    const isClientDebounced = (eventType) => {
-        const now = Date.now();
-        const prev = state.lastEventTimes[eventType] || 0;
-        if ((now - prev) < CLIENT_DEBOUNCE_MS) {
-            return true;
-        }
-        state.lastEventTimes[eventType] = now;
-        return false;
-    };
+    let badgeText = '';
+    let badgeClass = 'text-bg-warning text-dark';
+    let remainingBold = '';
+    let remainingTail = '';
+    let statusNote = '';
 
-    /**
-     * Apply or remove blur and inertness on the quiz page content behind an active overlay.
-     *
-     * @param {boolean} active Whether overlay is active.
-     * @param {boolean} withBlur Whether to blur the background content.
-     */
-    const setPageOverlayState = (active, withBlur) => {
-        if (!pageContainer) {
-            return;
-        }
-        if (active) {
-            pageContainer.setAttribute('inert', '');
-            if (withBlur) {
-                pageContainer.classList.add('quizaccess-examguardian-content-blurred');
-            }
+    if (limitReachedNoAutoClose) {
+        badgeText = strMap.modal_badge_limit_exceeded;
+        badgeClass = 'text-bg-danger';
+        statusNote = strMap.modal_body_limit_reached_no_autoclose;
+    } else if (max > 0) {
+        badgeText = formatStr(strMap.modal_badge_counter, {current: state.activeCount, max});
+        badgeClass = remaining <= 1 ? 'text-bg-danger' : 'text-bg-warning text-dark';
+        if (config.autoclose) {
+            remainingBold = formatStr(strMap.modal_remaining_bold, remaining);
+            remainingTail = strMap.modal_remaining_tail;
         } else {
-            pageContainer.removeAttribute('inert');
-            pageContainer.classList.remove('quizaccess-examguardian-content-blurred');
+            statusNote = strMap.modal_body_no_autoclose;
         }
+    } else {
+        statusNote = strMap.modal_body_no_autoclose;
+    }
+
+    return {
+        modalKind: 'major',
+        headerTitle: strMap.modal_header_common,
+        title: strMap.modal_title_warning,
+        badgeText,
+        badgeClass,
+        eventTitle,
+        eventDescription,
+        trackingNote,
+        remainingBold,
+        remainingTail,
+        statusNote,
+        bodyText: returnPrompt,
+        primaryLabel: strMap.btn_return_test,
+        allowJustification: true,
+        logId,
+        onPrimary: returnToTestAction,
     };
+};
 
-    /**
-     * Remove any currently displayed ExamGuardian overlay and restore focus.
-     */
-    const closeOverlay = () => {
-        if (state.currentOverlayEl) {
-            state.currentOverlayEl.remove();
-            state.currentOverlayEl = null;
-        }
-        state.overlayOpen = false;
-        state.modalKind = 'none';
-        state.focusLostAt = null;
-        if (state.focusTimer) {
-            window.clearTimeout(state.focusTimer);
-            state.focusTimer = null;
-        }
-        state.modalClosedAt = Date.now();
-        setPageOverlayState(false, false);
-
-        if (state.previousFocus && typeof state.previousFocus.focus === 'function') {
-            try {
-                state.previousFocus.focus();
-            } catch (e) {
-                // Ignore focus restoration error.
-            }
-        }
-        state.previousFocus = null;
-        state.lastActivityAt = Date.now();
-    };
-
-    /**
-     * Attach accessible keyboard focus trap inside an overlay element.
-     *
-     * @param {HTMLElement} overlayEl Rendered overlay root element.
-     */
-    const trapFocus = (overlayEl) => {
-        const getFocusable = () => Array.from(overlayEl.querySelectorAll(
-            'button:not([disabled]):not(.d-none), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        )).filter((el) => el.offsetParent !== null);
-
-        const initial = getFocusable();
-        if (initial.length > 0) {
-            initial[initial.length - 1].focus();
-        }
-
-        overlayEl.addEventListener('keydown', (e) => {
-            if (e.key !== 'Tab') {
-                return;
-            }
-            const focusables = getFocusable();
-            if (focusables.length === 0) {
-                e.preventDefault();
-                return;
-            }
-            const first = focusables[0];
-            const last = focusables[focusables.length - 1];
-            if (e.shiftKey && document.activeElement === first) {
-                e.preventDefault();
-                last.focus();
-            } else if (!e.shiftKey && document.activeElement === last) {
-                e.preventDefault();
-                first.focus();
-            }
-        });
-    };
-
-    /**
-     * Show a brief dark semi-transparent overlay (no blur) for minor preventive events.
-     *
-     * @param {string} eventType Minor event code (right_click, selection, paste).
-     */
-    const showMinorNotice = async(eventType) => {
-        if (state.overlayOpen || state.finished) {
-            return;
-        }
-        const msgKey = `minor_msg_${eventType}`;
-        const context = {
-            title: strMap.minor_notice_title,
-            hasbadge: true,
-            nocountbadge: strMap.minor_nocount_badge,
-            message: strMap[msgKey] || strMap.minor_msg_selection,
-            hasnocountnote: true,
-            nocountnote: strMap.minor_nocount_note,
-            oklabel: strMap.btn_understood,
-            blur: false,
-        };
-
-        try {
-            const {html} = await Templates.renderForPromise('quizaccess_examguardian/minor_notice', context);
-            const wrapper = document.createElement('div');
-            wrapper.innerHTML = html;
-            const overlay = wrapper.firstElementChild;
-            if (!overlay) {
-                return;
-            }
-
-            state.previousFocus = document.activeElement;
-            state.overlayOpen = true;
-            state.modalKind = 'minor';
-            state.currentOverlayEl = overlay;
-            setPageOverlayState(true, false);
-            document.body.appendChild(overlay);
-            trapFocus(overlay);
-
-            const closeBtn = overlay.querySelector('[data-action="eg-close-minor"]');
-            if (closeBtn) {
-                closeBtn.addEventListener('click', closeOverlay);
-            }
-        } catch (e) {
-            // Silently ignore template error.
-        }
-    };
-
-    /**
-     * Show the blurred dark modal for major violations, inactivity, fullscreen re-entry, network alert, or auto-close.
-     *
-     * @param {Object} opts Modal rendering options.
-     */
-    const showMajorModal = async(opts) => {
-        if (state.currentOverlayEl) {
-            state.currentOverlayEl.remove();
-            state.currentOverlayEl = null;
-        }
-
-        const allowJustification = Boolean(opts.allowJustification && config.logincidents && opts.logId > 0);
-        const context = {
-            title: opts.title,
-            hasbadge: Boolean(opts.badgeText),
-            badgetext: opts.badgeText || '',
-            badgeclass: opts.badgeClass || 'text-bg-warning text-dark',
-            eventdescription: opts.eventDescription || '',
-            bodytext: opts.bodyText || '',
-            allowjustification: allowJustification,
-            justificationlink: strMap.justification_link,
-            justificationlabel: strMap.justification_label,
-            justificationplaceholder: strMap.justification_placeholder,
-            timernote: strMap.justification_timer_note,
-            art9note: strMap.justification_art9_note,
-            submitandreturnlabel: strMap.btn_submit_and_return,
-            primarylabel: opts.primaryLabel || strMap.btn_return_test,
-        };
-
-        try {
-            const {html} = await Templates.renderForPromise('quizaccess_examguardian/major_modal', context);
-            const wrapper = document.createElement('div');
-            wrapper.innerHTML = html;
-            const overlay = wrapper.firstElementChild;
-            if (!overlay) {
-                return;
-            }
-
-            if (!state.overlayOpen) {
-                state.previousFocus = document.activeElement;
-            }
-            state.overlayOpen = true;
-            state.modalKind = opts.modalKind || 'major';
-            state.currentOverlayEl = overlay;
-            state.currentLogId = opts.logId || 0;
-            state.lastActivityAt = Date.now();
-            setPageOverlayState(true, true);
-            document.body.appendChild(overlay);
-            trapFocus(overlay);
-
-            const primaryBtn = overlay.querySelector('[data-action="eg-primary-action"]');
-            const toggleJustBtn = overlay.querySelector('[data-action="eg-toggle-justification"]');
-            const justPanel = overlay.querySelector('[data-region="eg-justification-panel"]');
-            const justInput = overlay.querySelector('[data-region="eg-justification-input"]');
-            const charCounter = overlay.querySelector('[data-region="eg-char-counter"]');
-            const submitJustBtn = overlay.querySelector('[data-action="eg-submit-justification"]');
-
-            const completeAction = () => {
-                if (opts.onPrimary) {
-                    opts.onPrimary();
-                } else {
-                    closeOverlay();
-                }
-            };
-
-            if (toggleJustBtn && justPanel && justInput && submitJustBtn) {
-                toggleJustBtn.addEventListener('click', () => {
-                    const expanded = justPanel.classList.toggle('d-none') === false;
-                    toggleJustBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-                    submitJustBtn.classList.toggle('d-none', !expanded);
-                    if (expanded) {
-                        justInput.focus();
-                    }
-                });
-
-                justInput.addEventListener('input', () => {
-                    if (charCounter) {
-                        charCounter.textContent = `${justInput.value.length}/300`;
-                    }
-                });
-
-                submitJustBtn.addEventListener('click', async() => {
-                    const text = justInput.value.trim();
-                    submitJustBtn.disabled = true;
-                    if (text !== '' && state.currentLogId > 0) {
-                        try {
-                            await Ajax.call([{
-                                methodname: 'quizaccess_examguardian_submit_justification',
-                                args: {
-                                    logid: state.currentLogId,
-                                    justification: text.slice(0, 300),
-                                },
-                            }])[0];
-                        } catch (e) {
-                            // Never trap the student if saving justification fails.
-                        }
-                    }
-                    completeAction();
-                });
-            }
-
-            if (primaryBtn) {
-                primaryBtn.addEventListener('click', completeAction);
-            }
-        } catch (e) {
-            setPageOverlayState(false, false);
-        }
-    };
-
-    /**
-     * Call unified server sync endpoint (heartbeat + single session + optional incident logging).
-     *
-     * @param {string} eventType Optional event code.
-     * @param {number} duration Optional duration in seconds.
-     * @param {boolean} isInit True on initial page load so resumed tabs claim ownership cleanly.
-     * @returns {Promise<Object|null>}
-     */
-    const syncWithServer = async(eventType = '', duration = 0, isInit = false) => {
-        if (!config.logincidents || state.finished) {
-            return null;
-        }
-        try {
-            const response = await Ajax.call([{
-                methodname: 'quizaccess_examguardian_sync',
-                args: {
-                    attemptid: attemptId,
-                    tabtoken: tabToken,
-                    eventtype: eventType,
-                    duration: Math.max(0, Math.round(duration || 0)),
-                    isinit: Boolean(isInit),
-                },
-            }])[0];
-
-            state.consecutiveHeartbeatFails = 0;
-            state.networkAlertShown = false;
-
-            if (response) {
-                state.activeCount = Number(response.activecount) || 0;
-                state.graceUsed = Boolean(response.graceused);
-                if (response.finished) {
-                    state.finished = true;
-                    state.reviewUrl = response.reviewurl || state.reviewUrl;
-                }
-            }
-            return response;
-        } catch (e) {
-            state.consecutiveHeartbeatFails++;
-            if (state.consecutiveHeartbeatFails >= 2 && !state.networkAlertShown && !state.overlayOpen) {
-                state.networkAlertShown = true;
-                showMajorModal({
-                    modalKind: 'network',
-                    title: strMap.modal_title_network,
-                    badgeText: strMap.modal_badge_network,
-                    badgeClass: 'text-bg-secondary',
-                    eventDescription: strMap.modal_title_network,
-                    bodyText: strMap.modal_body_network,
-                    primaryLabel: strMap.btn_return_test,
-                    allowJustification: false,
-                    onPrimary: closeOverlay,
-                });
-            }
-            return null;
-        }
-    };
-
-    /**
-     * Request fullscreen if required by quiz settings and return cleanly to the test.
-     * If returning from a duplicate_session modal, reclaims session cleanly on server (isInit = true).
-     */
-    const returnToTestAction = () => {
-        const wasDuplicate = state.lastMajorEventType === 'duplicate_session';
-        state.lastMajorEventType = '';
-        closeOverlay();
-        if (wasDuplicate && config.logincidents && !state.finished) {
-            syncWithServer('', 0, true);
-        }
-        if (config.requirefullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen) {
-            document.documentElement.requestFullscreen().catch(() => {
-                // Browser may require an explicit gesture; next fullscreen check will guide the student.
-            });
-        }
-    };
-
-    /**
-     * Process a major supervision event (server-authoritative when logging ON, volatile when logging OFF).
-     *
-     * @param {string} eventType Whitelisted major event code.
-     * @param {number} duration Optional seconds away.
-     */
-    const triggerMajorEvent = async(eventType, duration = 0) => {
-        if (isBlockingModalActive() || state.isInternalNav || isClientDebounced(eventType)) {
-            return;
-        }
-
-        state.triggerInFlight = true;
-        state.lastMajorEventType = eventType;
-
-        try {
-            // Immediate background blur while processing to protect exam content.
-            setPageOverlayState(true, true);
-
-            let logId = 0;
-            let recordedStatus = '';
-
-            if (config.logincidents) {
-                const resp = await syncWithServer(eventType, duration);
-                if (resp) {
-                    logId = Number(resp.logid) || 0;
-                    recordedStatus = resp.status || '';
-                }
-            } else {
-                // Volatile in-browser counter when incident logging is disabled (ZERO DB writes).
-                if (config.isdeterrent) {
-                    recordedStatus = 'info';
-                } else if (config.initialgrace && !state.graceUsed) {
-                    state.graceUsed = true;
-                    recordedStatus = 'grace';
-                    try {
-                        window.sessionStorage.setItem(volatileGraceKey, '1');
-                    } catch (e) {
-                        // Ignore storage restriction.
-                    }
-                } else {
-                    state.activeCount++;
-                    recordedStatus = 'active';
-                    try {
-                        window.sessionStorage.setItem(volatileCountKey, String(state.activeCount));
-                    } catch (e) {
-                        // Ignore storage restriction.
-                    }
-                    if (config.autoclose && config.maxwarnings > 0 && state.activeCount >= config.maxwarnings) {
-                        try {
-                            const fin = await Ajax.call([{
-                                methodname: 'quizaccess_examguardian_finish_attempt',
-                                args: {attemptid: attemptId},
-                            }])[0];
-                            if (fin && fin.finished) {
-                                state.finished = true;
-                                state.reviewUrl = fin.reviewurl || state.reviewUrl;
-                            }
-                        } catch (e) {
-                            // Fall through to show warning modal.
-                        }
-                    } else if (
-                        config.notifyteacher &&
-                        config.maxwarnings > 0 &&
-                        state.activeCount >= config.maxwarnings &&
-                        !state.volatileNotified
-                    ) {
-                        state.volatileNotified = true;
-                        Ajax.call([{
-                            methodname: 'quizaccess_examguardian_sync',
-                            args: {
-                                attemptid: attemptId,
-                                tabtoken: tabToken,
-                                eventtype: 'limit_reached',
-                                duration: 0,
-                            },
-                        }])[0].catch(() => {
-                            // Never block student if notification request fails.
-                        });
-                    }
-                }
-            }
-
-            const eventLabel = strMap[`event_${eventType}`] || eventType;
-
-            if (state.finished) {
-                await showMajorModal({
-                    modalKind: 'closed',
-                    title: strMap.modal_title_closed,
-                    badgeText: strMap.modal_badge_closed,
-                    badgeClass: 'text-bg-danger',
-                    eventDescription: eventLabel,
-                    bodyText: (config.messages && config.messages.closed) || strMap.modal_body_closed,
-                    primaryLabel: strMap.btn_continue_review,
-                    allowJustification: true,
-                    logId,
-                    onPrimary: () => {
-                        window.location.href = state.reviewUrl || window.location.href;
-                    },
-                });
-                return;
-            }
-
-            if (config.isdeterrent || recordedStatus === 'info') {
-                await showMajorModal({
-                    modalKind: 'major',
-                    title: strMap.modal_title_deterrent,
-                    badgeText: strMap.modal_badge_deterrent,
-                    badgeClass: 'text-bg-info text-white',
-                    eventDescription: eventLabel,
-                    bodyText: config.messages.modal || strMap.modal_body_deterrent,
-                    primaryLabel: strMap.btn_return_test,
-                    allowJustification: true,
-                    logId,
-                    onPrimary: returnToTestAction,
-                });
-                return;
-            }
-
-            if (recordedStatus === 'grace') {
-                await showMajorModal({
-                    modalKind: 'major',
-                    title: strMap.modal_title_grace,
-                    badgeText: strMap.modal_badge_grace,
-                    badgeClass: 'text-bg-warning text-dark',
-                    eventDescription: eventLabel,
-                    bodyText: strMap.modal_body_grace,
-                    primaryLabel: strMap.btn_return_test,
-                    allowJustification: true,
-                    logId,
-                    onPrimary: returnToTestAction,
-                });
-                return;
-            }
-
-            const max = Number(config.maxwarnings) || 0;
-            const remaining = max > 0 ? Math.max(0, max - state.activeCount) : -1;
-            const limitReachedNoAutoClose = max > 0 && !config.autoclose && state.activeCount >= max;
-
-            let badgeText = '';
-            let badgeClass = 'text-bg-warning text-dark';
-            let bodyText = config.messages.modal || '';
-
-            if (limitReachedNoAutoClose) {
-                badgeText = strMap.modal_badge_limit_exceeded;
-                badgeClass = 'text-bg-danger';
-                bodyText = strMap.modal_body_limit_reached_no_autoclose;
-            } else {
-                if (max > 0) {
-                    badgeText = formatStr(strMap.modal_badge_counter, {current: state.activeCount, max});
-                }
-                badgeClass = remaining <= 1 && max > 0 ? 'text-bg-danger' : 'text-bg-warning text-dark';
-                if (max > 0 && config.autoclose) {
-                    bodyText = formatStr(strMap.modal_body_remaining, {
-                        current: state.activeCount,
-                        max,
-                        remaining,
-                    });
-                } else if (max > 0) {
-                    bodyText = formatStr(strMap.modal_body_no_autoclose, {
-                        current: state.activeCount,
-                        max,
-                    });
-                }
-            }
-
-            await showMajorModal({
-                modalKind: 'major',
-                title: strMap.modal_title_warning,
-                badgeText,
-                badgeClass,
-                eventDescription: eventLabel,
-                bodyText,
-                primaryLabel: strMap.btn_return_test,
-                allowJustification: true,
-                logId,
-                onPrimary: returnToTestAction,
-            });
-        } finally {
-            state.triggerInFlight = false;
-        }
-    };
-
-    /**
-     * Trigger a minor preventive event (dark overlay only, never counts towards limit).
-     *
-     * @param {string} eventType Minor event code.
-     */
-    const triggerMinorEvent = (eventType) => {
-        if (state.finished || isClientDebounced(eventType)) {
-            return;
-        }
-        showMinorNotice(eventType);
-        if (config.logincidents) {
-            syncWithServer(eventType, 0);
-        }
-    };
-
-    /**
-     * Mark legitimate internal Moodle quiz navigation so page transitions never trigger false violations.
-     */
+/**
+ * Bind legitimate internal quiz navigation tracking so page transitions never trigger false violations (SEC-11),
+ * and exit fullscreen automatically when the student finishes the exam.
+ *
+ * @param {Object} state Shared monitor state.
+ * @param {HTMLElement|null} pageContainer Top-level Moodle page wrapper.
+ * @param {Object} config Monitor configuration payload.
+ */
+const bindNavigationTracking = (state, pageContainer, config) => {
     const markInternalNavigation = () => {
         state.isInternalNav = true;
         if (state.focusTimer) {
@@ -1038,7 +591,7 @@ export const init = async(configElementId) => {
         }
         state.focusLostAt = null;
         if (!state.overlayOpen && !state.triggerInFlight) {
-            setPageOverlayState(false, false);
+            setPageOverlayState(pageContainer, false, false);
         }
         try {
             window.sessionStorage.setItem('examguardian_nav_ts', String(Date.now()));
@@ -1050,64 +603,78 @@ export const init = async(configElementId) => {
         }, 4000);
     };
 
-    // Detect internal quiz navigation (next/previous page, quiz nav block buttons, summary/finish form submit).
+    const navSelector = 'input[name="next"], input[name="previous"], .mod_quiz-next-nav, .mod_quiz-prev-nav, ' +
+        '.qnbutton, .endtestlink, a[href*="attempt.php"], a[href*="summary.php"]';
+
     document.addEventListener('click', (e) => {
-        const navEl = e.target.closest(
-            'input[name="next"], input[name="previous"], .mod_quiz-next-nav, .mod_quiz-prev-nav, ' +
-            '.qnbutton, .endtestlink, a[href*="attempt.php"], a[href*="summary.php"], ' +
-            'button[type="submit"], input[type="submit"]'
-        );
+        const navEl = e.target && e.target.closest ? e.target.closest(navSelector) : null;
         if (navEl && !navEl.closest('[data-region="eg-major-overlay"], [data-region="eg-minor-overlay"]')) {
             markInternalNavigation();
+            const isEndLink = navEl.matches('.endtestlink, a[href*="summary.php"]');
+            const isSinglePageFinish = Boolean(config.singlepage && navEl.matches('input[name="next"], .mod_quiz-next-nav'));
+            if (isEndLink || isSinglePageFinish) {
+                exitFullscreenSafely();
+            }
         }
     }, true);
 
     document.addEventListener('submit', (e) => {
-        if (e.target && (e.target.id === 'responseform' || e.target.action.includes('processattempt.php'))) {
+        if (e.target && (e.target.id === 'responseform' || (e.target.action && e.target.action.includes('processattempt.php')))) {
             markInternalNavigation();
+            const submitterEnds = Boolean(
+                e.submitter && e.submitter.matches && e.submitter.matches('.endtestlink, a[href*="summary.php"]')
+            );
+            const actionToSummary = Boolean(e.target.action && e.target.action.includes('summary.php'));
+            if (config.singlepage || submitterEnds || actionToSummary) {
+                exitFullscreenSafely();
+            }
+        }
+    }, true);
+};
+
+/**
+ * Bind mouse, selection, drag, paste, and copy/cut content protection listeners.
+ *
+ * @param {Object} params Detector dependencies.
+ * @param {Object} params.config Monitor configuration payload.
+ * @param {Object} params.state Shared monitor state.
+ * @param {Function} params.triggerMinorEvent Callback for minor events.
+ * @param {Function} params.triggerMajorEvent Callback for major events.
+ */
+const bindContentDetectors = ({config, state, triggerMinorEvent, triggerMajorEvent}) => {
+    let lastMouseButton = -1;
+    let selectionDrag = {active: false, notified: false, x: 0, y: 0};
+
+    document.addEventListener('mousedown', (e) => {
+        lastMouseButton = e.button;
+        if (
+            config.detectselection &&
+            !state.overlayOpen &&
+            !state.finished &&
+            e.button === 0 &&
+            !isEditableAnswerTarget(e.target) &&
+            !isDragAndDropQuestionTarget(e.target) &&
+            !isInteractiveControlTarget(e.target)
+        ) {
+            selectionDrag = {active: true, notified: false, x: e.clientX, y: e.clientY};
+        } else {
+            selectionDrag.active = false;
         }
     }, true);
 
-    // Track last pressed mouse button so right-click (button 2) never triggers false selection notices in Chrome.
-    let lastMouseButton = -1;
-    document.addEventListener('mousedown', (e) => {
-        lastMouseButton = e.button;
-    }, true);
-
-    // 1. Styled console deterrent message (neutral, brand-free heading).
-    const consoleTitle = (config.messages && config.messages.consoleTitle) || 'Exam Supervision Notice';
-    if (config.detectdevtools && config.messages && config.messages.console) {
-        printConsoleMessage(consoleTitle, config.messages.console);
-    }
-
-    // 2. Right click (minor).
     if (config.detectrightclick) {
         document.addEventListener('contextmenu', (e) => {
             e.preventDefault();
+            if (state.overlayOpen) {
+                return;
+            }
             triggerMinorEvent('right_click');
         });
     }
 
-    // 3. Text selection (12 px drag threshold) and drag outside answer boxes, drag-and-drop questions, and UI controls (minor).
     if (config.detectselection) {
-        let selectionDrag = {active: false, notified: false, x: 0, y: 0};
-
-        document.addEventListener('mousedown', (e) => {
-            if (!state.overlayOpen &&
-                !state.finished &&
-                e.button === 0 &&
-                !isEditableAnswerTarget(e.target) &&
-                !isDragAndDropQuestionTarget(e.target) &&
-                !isInteractiveControlTarget(e.target)
-            ) {
-                selectionDrag = {active: true, notified: false, x: e.clientX, y: e.clientY};
-            } else {
-                selectionDrag.active = false;
-            }
-        }, true);
-
         document.addEventListener('mousemove', (e) => {
-            if (!selectionDrag.active || selectionDrag.notified || (e.buttons % 2) !== 1) {
+            if (!selectionDrag.active || selectionDrag.notified || state.overlayOpen || (e.buttons % 2) !== 1) {
                 return;
             }
             if (Math.hypot(e.clientX - selectionDrag.x, e.clientY - selectionDrag.y) >= 12) {
@@ -1119,16 +686,13 @@ export const init = async(configElementId) => {
         document.addEventListener('mouseup', () => {
             selectionDrag.active = false;
         }, true);
-
         window.addEventListener('blur', () => {
             selectionDrag.active = false;
         });
 
         document.addEventListener('selectstart', (e) => {
-            if (lastMouseButton === 2 ||
-                isEditableAnswerTarget(e.target) ||
-                isDragAndDropQuestionTarget(e.target) ||
-                isInteractiveControlTarget(e.target)
+            if (lastMouseButton === 2 || isEditableAnswerTarget(e.target) ||
+                isDragAndDropQuestionTarget(e.target) || isInteractiveControlTarget(e.target)
             ) {
                 return;
             }
@@ -1136,9 +700,8 @@ export const init = async(configElementId) => {
         });
 
         document.addEventListener('dragstart', (e) => {
-            if (isEditableAnswerTarget(e.target) ||
-                isDragAndDropQuestionTarget(e.target) ||
-                isInteractiveControlTarget(e.target)
+            if (state.overlayOpen || isEditableAnswerTarget(e.target) ||
+                isDragAndDropQuestionTarget(e.target) || isInteractiveControlTarget(e.target)
             ) {
                 return;
             }
@@ -1147,10 +710,9 @@ export const init = async(configElementId) => {
         });
     }
 
-    // 4. Paste in open questions (minor).
     if (config.detectpaste) {
         document.addEventListener('paste', (e) => {
-            if (e.target && e.target.closest && e.target.closest('[data-region="eg-major-overlay"]')) {
+            if (state.overlayOpen || (e.target && e.target.closest && e.target.closest('[data-region="eg-major-overlay"]'))) {
                 return;
             }
             e.preventDefault();
@@ -1158,10 +720,9 @@ export const init = async(configElementId) => {
         });
     }
 
-    // 5. Copy / Cut outside student answer boxes (MAJOR).
     if (config.detectcopycut) {
         const onCopyCut = (e) => {
-            if (isEditableAnswerTarget(e.target)) {
+            if (state.overlayOpen || isEditableAnswerTarget(e.target)) {
                 return;
             }
             e.preventDefault();
@@ -1170,41 +731,52 @@ export const init = async(configElementId) => {
         document.addEventListener('copy', onCopyCut);
         document.addEventListener('cut', onCopyCut);
     }
+};
 
-    // 6. Keyboard shortcuts: Print (Ctrl+P), PrintScreen, DevTools (F12, Ctrl+Shift+I/J/C, Ctrl+U), Ctrl+C/X.
+/**
+ * Bind keyboard shortcut, PrintScreen, and beforeprint detectors.
+ *
+ * @param {Object} params Detector dependencies.
+ * @param {Object} params.config Monitor configuration payload.
+ * @param {Object} params.state Shared monitor state.
+ * @param {HTMLElement|null} params.pageContainer Top-level Moodle page wrapper.
+ * @param {string} params.consoleTitle Translated console warning heading.
+ * @param {Function} params.triggerMinorEvent Callback for minor events.
+ * @param {Function} params.triggerMajorEvent Callback for major events.
+ */
+const bindKeyboardAndPrintDetectors = ({config, state, pageContainer, consoleTitle, triggerMinorEvent, triggerMajorEvent}) => {
     document.addEventListener('keydown', (e) => {
         const key = (e.key || '').toLowerCase();
         const ctrlOrMeta = e.ctrlKey || e.metaKey;
 
-        if (config.detectprint && ctrlOrMeta && key === 'p') {
+        if (config.detectprint && ctrlOrMeta && (key === 'p' || key === 's')) {
             e.preventDefault();
             triggerMajorEvent('print', 0);
             return;
         }
-
         if (config.detectprintscreen && (e.key === 'PrintScreen' || e.code === 'PrintScreen')) {
-            setPageOverlayState(true, true);
-            triggerMajorEvent('printscreen', 0);
+            if (canEventTriggerOverActiveModal(state, 'printscreen')) {
+                setPageOverlayState(pageContainer, true, true);
+                triggerMajorEvent('printscreen', 0);
+            }
             return;
         }
-
-        if (config.detectdevtools) {
-            const isDevToolsShortcut =
-                e.key === 'F12' ||
-                (ctrlOrMeta && e.shiftKey && ['i', 'j', 'c'].includes(key)) ||
-                (e.metaKey && e.altKey && ['i', 'j', 'c'].includes(key)) ||
-                (ctrlOrMeta && key === 'u');
-            if (isDevToolsShortcut) {
-                e.preventDefault();
-                if (config.messages && config.messages.console) {
-                    printConsoleMessage(consoleTitle, config.messages.console);
-                }
-                triggerMajorEvent('devtools', 0);
-                return;
+        if (config.detectdevtools && isDevToolsShortcut(e)) {
+            e.preventDefault();
+            if (config.messages && config.messages.console) {
+                printConsoleMessage(consoleTitle, config.messages.console);
             }
+            triggerMajorEvent('devtools', 0);
+            return;
         }
-
-        if (config.detectcopycut && ctrlOrMeta && (key === 'c' || key === 'x') && !isEditableAnswerTarget(e.target)) {
+        if (!state.overlayOpen && config.detectselection && ctrlOrMeta && key === 'a' && !isEditableAnswerTarget(e.target)) {
+            e.preventDefault();
+            triggerMinorEvent('selection');
+            return;
+        }
+        if (!state.overlayOpen && config.detectcopycut && ctrlOrMeta && (key === 'c' || key === 'x') &&
+            !isEditableAnswerTarget(e.target)
+        ) {
             e.preventDefault();
             triggerMajorEvent('copy_cut', 0);
         }
@@ -1212,8 +784,10 @@ export const init = async(configElementId) => {
 
     if (config.detectprintscreen) {
         document.addEventListener('keyup', (e) => {
-            if (e.key === 'PrintScreen' || e.code === 'PrintScreen') {
-                setPageOverlayState(true, true);
+            if ((e.key === 'PrintScreen' || e.code === 'PrintScreen') &&
+                canEventTriggerOverActiveModal(state, 'printscreen')
+            ) {
+                setPageOverlayState(pageContainer, true, true);
                 triggerMajorEvent('printscreen', 0);
             }
         });
@@ -1224,99 +798,258 @@ export const init = async(configElementId) => {
             triggerMajorEvent('print', 0);
         });
     }
+};
 
-    // 7. Tab switch / window focus loss with configurable grace seconds (MAJOR).
-    if (config.detectfocus) {
-        const graceMs = Math.max(0, Number(config.focusgrace) || 0) * 1000;
+/**
+ * Attach activity, paste, and real focus-leave listeners to same-origin rich-text editor iframes (TinyMCE).
+ *
+ * Prevents false focus-loss violations when clicking inside TinyMCE while keeping inactivity,
+ * paste blocking, and real window switches fully enforced.
+ *
+ * @param {Object} params Dependencies.
+ * @param {Object} params.config Monitor configuration payload.
+ * @param {Object} params.state Shared monitor state.
+ * @param {HTMLElement|null} params.pageContainer Top-level Moodle page wrapper.
+ * @param {Function} params.triggerMinorEvent Callback for minor events.
+ * @param {Function} params.onRealFocusLeave Callback triggered when the iframe loses focus to another app/tab.
+ */
+const bindSameOriginEditorIframes = ({config, state, pageContainer, triggerMinorEvent, onRealFocusLeave}) => {
+    const boundIframes = new WeakSet();
 
-        const handleFocusLeave = () => {
-            if (isBlockingModalActive() || state.isInternalNav || state.focusLostAt !== null ||
-                (Date.now() - state.modalClosedAt) < 1200
-            ) {
-                return;
-            }
-            state.focusLostAt = Date.now();
+    const attachIframe = (iframe) => {
+        if (!iframe || boundIframes.has(iframe)) {
+            return;
+        }
+        let doc;
+        let win;
+        try {
+            doc = iframe.contentDocument;
+            win = iframe.contentWindow;
+        } catch (e) {
+            return;
+        }
+        if (!doc || !win) {
+            return;
+        }
+        boundIframes.add(iframe);
+
+        const markIframeActive = () => {
             state.lastActivityAt = Date.now();
-            // Immediately blur exam content as soon as window/tab loses focus.
-            setPageOverlayState(true, true);
-
-            if (state.focusTimer) {
-                window.clearTimeout(state.focusTimer);
-            }
-            // Trigger incident & modal immediately once courtesy grace expires (without waiting for focus return).
-            state.focusTimer = window.setTimeout(() => {
-                if (state.focusLostAt !== null && !state.isInternalNav && !isBlockingModalActive()) {
-                    const elapsedMs = Date.now() - state.focusLostAt;
-                    state.focusLostAt = null;
-                    state.focusTimer = null;
-                    triggerMajorEvent('focus_loss', Math.max(1, Math.ceil(elapsedMs / 1000)));
-                } else {
-                    state.focusTimer = null;
-                }
-            }, graceMs);
         };
+        doc.addEventListener('keydown', markIframeActive, {passive: true});
+        doc.addEventListener('mousedown', markIframeActive, {passive: true});
 
-        const handleFocusReturn = () => {
-            state.lastActivityAt = Date.now();
-            // If focus returned BEFORE graceMs elapsed, cancel timer and unblur cleanly with zero incident.
-            if (state.focusTimer) {
-                window.clearTimeout(state.focusTimer);
-                state.focusTimer = null;
+        if (config.detectpaste) {
+            doc.addEventListener('paste', (e) => {
+                e.preventDefault();
+                triggerMinorEvent('paste');
+            });
+        }
+
+        if (config.detectfocus) {
+            win.addEventListener('blur', () => {
+                window.setTimeout(() => {
+                    if (!document.hasFocus() && !isFocusInsideQuizIframe(pageContainer)) {
+                        onRealFocusLeave();
+                    }
+                }, IFRAME_BLUR_CHECK_MS);
+            });
+        }
+    };
+
+    const scanIframes = () => {
+        const root = document.getElementById('responseform') || pageContainer || document;
+        root.querySelectorAll('iframe.tox-edit-area__iframe').forEach((iframe) => {
+            attachIframe(iframe);
+            iframe.addEventListener('load', () => attachIframe(iframe));
+        });
+    };
+
+    scanIframes();
+
+    const observeTarget = document.getElementById('responseform') || pageContainer;
+    if (observeTarget && window.MutationObserver) {
+        const observer = new window.MutationObserver(scanIframes);
+        observer.observe(observeTarget, {childList: true, subtree: true});
+    }
+};
+
+/**
+ * Bind tab switch / window focus loss detector with configurable grace seconds, chained-modal support,
+ * anti-double-trigger guard while away, and TinyMCE iframe safety.
+ *
+ * @param {Object} params Detector dependencies.
+ * @param {Object} params.config Monitor configuration payload.
+ * @param {Object} params.state Shared monitor state.
+ * @param {HTMLElement|null} params.pageContainer Top-level Moodle page wrapper.
+ * @param {Object} params.overlayController Overlay controller instance.
+ * @param {Function} params.triggerMajorEvent Callback for major events.
+ * @returns {Function} Trigger function invoked when a verified focus leave occurs.
+ */
+const bindFocusDetector = ({config, state, pageContainer, overlayController, triggerMajorEvent}) => {
+    const graceMs = Math.max(0, Number(config.focusgrace) || 0) * 1000;
+    let blurCheckTimer = null;
+    let awaitingFocusReturn = false;
+
+    const canStartFocusLeave = () => (
+        !awaitingFocusReturn &&
+        canEventTriggerOverActiveModal(state, 'focus_loss') &&
+        !state.isInternalNav &&
+        state.focusLostAt === null
+    );
+
+    const startFocusLeave = (delayDeductMs = 0) => {
+        if (!canStartFocusLeave()) {
+            return;
+        }
+        state.focusLostAt = Date.now();
+        state.lastActivityAt = Date.now();
+        if (!state.overlayOpen) {
+            setPageOverlayState(pageContainer, true, true);
+        }
+
+        if (state.focusTimer) {
+            window.clearTimeout(state.focusTimer);
+        }
+        const effectiveGrace = Math.max(0, graceMs - delayDeductMs);
+        if (effectiveGrace > 0 && !state.overlayOpen) {
+            overlayController.showFocusReturnPrompt();
+        }
+        state.focusTimer = window.setTimeout(() => {
+            overlayController.hideFocusReturnPrompt();
+            if (state.focusLostAt !== null && !state.isInternalNav && canEventTriggerOverActiveModal(state, 'focus_loss')) {
+                const elapsedMs = Date.now() - state.focusLostAt;
                 state.focusLostAt = null;
-                if (!state.overlayOpen && !state.triggerInFlight) {
-                    setPageOverlayState(false, false);
-                }
-                return;
+                state.focusTimer = null;
+                awaitingFocusReturn = true;
+                triggerMajorEvent('focus_loss', Math.max(1, Math.ceil(elapsedMs / 1000)));
+            } else {
+                state.focusTimer = null;
             }
-            // If focusTimer already fired, modal is already displayed (state.focusLostAt === null): do nothing.
-            if (state.focusLostAt === null) {
-                return;
-            }
-            state.focusLostAt = null;
-        };
+        }, effectiveGrace);
+    };
 
+    const handleFocusLeave = (fromBlur) => {
+        if (!canStartFocusLeave()) {
+            return;
+        }
+        // When window.blur fires while page is visible, defer one tick to verify focus did not enter TinyMCE iframe.
+        if (fromBlur && !document.hidden) {
+            if (isFocusInsideQuizIframe(pageContainer)) {
+                return;
+            }
+            if (blurCheckTimer) {
+                window.clearTimeout(blurCheckTimer);
+            }
+            blurCheckTimer = window.setTimeout(() => {
+                blurCheckTimer = null;
+                if (document.hasFocus() || isFocusInsideQuizIframe(pageContainer)) {
+                    return;
+                }
+                startFocusLeave(IFRAME_BLUR_CHECK_MS);
+            }, IFRAME_BLUR_CHECK_MS);
+            return;
+        }
+        startFocusLeave(0);
+    };
+
+    const handleFocusReturn = () => {
+        state.lastActivityAt = Date.now();
+        overlayController.hideFocusReturnPrompt();
+        if (blurCheckTimer) {
+            window.clearTimeout(blurCheckTimer);
+            blurCheckTimer = null;
+        }
+        // On mobile browsers (iOS/Android), setTimeout is frozen while backgrounded; measure real elapsed time on return.
+        if (state.focusLostAt !== null) {
+            const elapsedMs = Date.now() - state.focusLostAt;
+            if (elapsedMs >= graceMs && !state.isInternalNav && canEventTriggerOverActiveModal(state, 'focus_loss')) {
+                if (state.focusTimer) {
+                    window.clearTimeout(state.focusTimer);
+                    state.focusTimer = null;
+                }
+                state.focusLostAt = null;
+                awaitingFocusReturn = false;
+                triggerMajorEvent('focus_loss', Math.max(1, Math.ceil(elapsedMs / 1000)));
+                return;
+            }
+        }
+        awaitingFocusReturn = false;
+        if (state.focusTimer) {
+            window.clearTimeout(state.focusTimer);
+            state.focusTimer = null;
+            state.focusLostAt = null;
+            if (!state.overlayOpen && !state.triggerInFlight) {
+                setPageOverlayState(pageContainer, false, false);
+            }
+            return;
+        }
+        state.focusLostAt = null;
+    };
+
+    if (config.detectfocus) {
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
-                handleFocusLeave();
+                handleFocusLeave(false);
             } else {
                 handleFocusReturn();
             }
         });
-        window.addEventListener('blur', handleFocusLeave);
+        window.addEventListener('blur', () => handleFocusLeave(true));
         window.addEventListener('focus', handleFocusReturn);
     }
 
-    // 8. Fullscreen enforcement with guided multipage re-entry without penalty.
+    return () => startFocusLeave(IFRAME_BLUR_CHECK_MS);
+};
+
+/**
+ * Bind fullscreen enforcement, inactivity reminder, external overlay observer, and agent integrity checks.
+ *
+ * @param {Object} params Detector dependencies.
+ * @param {Object} params.config Monitor configuration payload.
+ * @param {Object} params.state Shared monitor state.
+ * @param {Object} params.strMap Localised strings map.
+ * @param {Function} params.isBlockingModalActive Predicate checking active blocking modals.
+ * @param {Function} params.isClientDebounced Client debounce checker (supports peekOnly).
+ * @param {Object} params.overlayController Overlay modal controller.
+ * @param {Function} params.showFullscreenReentryModal Callback showing the fullscreen re-entry modal.
+ * @param {Function} params.returnToTestAction Callback to return to the exam.
+ * @param {Function} params.triggerMajorEvent Callback for major events.
+ */
+const bindEnvironmentAndAgentDetectors = ({
+    config,
+    state,
+    strMap,
+    isBlockingModalActive,
+    isClientDebounced,
+    overlayController,
+    showFullscreenReentryModal,
+    returnToTestAction,
+    triggerMajorEvent,
+}) => {
     if (config.requirefullscreen) {
         document.addEventListener('fullscreenchange', () => {
-            if (!document.fullscreenElement && !state.isInternalNav && !isBlockingModalActive() &&
-                (Date.now() - state.modalClosedAt) >= 1200
-            ) {
+            if (document.fullscreenElement || state.isInternalNav || !canEventTriggerOverActiveModal(state, 'fullscreen_exit')) {
+                return;
+            }
+            const canRecordViolation =
+                (Date.now() - state.modalClosedAt) >= 1200 &&
+                !isClientDebounced('fullscreen_exit', true);
+            if (canRecordViolation) {
                 triggerMajorEvent('fullscreen_exit', 0);
+            } else {
+                showFullscreenReentryModal();
             }
         });
 
-        // On attempt page load (fresh start or multipage navigation), guide student into fullscreen neutrally.
         if (!document.fullscreenElement) {
-            showMajorModal({
-                modalKind: 'reentry',
-                title: strMap.modal_title_fullscreen_reentry,
-                badgeText: strMap.modal_badge_reentry,
-                badgeClass: 'text-bg-primary',
-                eventDescription: strMap.modal_title_fullscreen_reentry,
-                bodyText: strMap.modal_body_reentry,
-                primaryLabel: strMap.btn_enter_fullscreen_continue,
-                allowJustification: false,
-                onPrimary: returnToTestAction,
-            });
+            showFullscreenReentryModal();
         }
     }
 
-    // 9. Configurable inactivity detection (minor/informative with blurred calm modal, never adds violations).
     if (config.detectinactivity) {
         const inactivityMs = Math.max(5, Number(config.inactivityseconds) || 15) * 1000;
         let lastThrottle = 0;
-
         const markActive = () => {
             const now = Date.now();
             if ((now - lastThrottle) > 500) {
@@ -1324,40 +1057,47 @@ export const init = async(configElementId) => {
                 state.lastActivityAt = now;
             }
         };
-
         ['keydown', 'mousemove', 'mousedown', 'scroll', 'touchstart', 'click'].forEach((evt) => {
             document.addEventListener(evt, markActive, {passive: true});
         });
-
         window.setInterval(() => {
             if (isBlockingModalActive() || state.overlayOpen || state.focusLostAt !== null ||
-                document.hidden || !document.hasFocus()
+                document.hidden || (!document.hasFocus() && !isFocusInsideQuizIframe(getPageContainer()))
             ) {
                 return;
             }
-            const idleMs = Date.now() - state.lastActivityAt;
-            if (idleMs >= inactivityMs) {
+            if ((Date.now() - state.lastActivityAt) >= inactivityMs) {
                 state.lastActivityAt = Date.now();
-                // Inactivity shows a friendly blurred reminder only: never counts as violation and never writes to DB.
-                showMajorModal({
-                    modalKind: 'inactivity',
-                    title: strMap.modal_title_inactivity,
-                    badgeText: strMap.modal_badge_inactivity,
-                    badgeClass: 'text-bg-info text-white',
-                    eventDescription: strMap.event_inactivity,
-                    bodyText: (config.messages && config.messages.inactivity) || '',
-                    primaryLabel: strMap.btn_return_test,
-                    allowJustification: false,
-                    onPrimary: returnToTestAction,
-                });
+                state.inactivityCount += 1;
+                try {
+                    window.sessionStorage.setItem(`examguardian_inact_${config.attemptid}`, String(state.inactivityCount));
+                } catch (e) {
+                    // Ignore storage restrictions.
+                }
+                if (state.inactivityCount <= 2) {
+                    overlayController.showMajorModal({
+                        modalKind: 'inactivity',
+                        headerTitle: strMap.modal_header_common,
+                        title: strMap.modal_title_inactivity,
+                        badgeText: strMap.modal_badge_inactivity,
+                        badgeClass: 'quizaccess-examguardian-badge-info',
+                        bodyText: (config.messages && config.messages.inactivity) || '',
+                        primaryLabel: strMap.btn_return_test,
+                        allowJustification: false,
+                        onPrimary: returnToTestAction,
+                    });
+                } else {
+                    triggerMajorEvent('inactivity', Math.max(5, Number(config.inactivityseconds) || 15));
+                }
             }
         }, 2000);
     }
 
-    // 10. Floating external overlay heuristic (MutationObserver on document.body).
     if (config.detectoverlays && window.MutationObserver) {
-        const observer = new MutationObserver((mutations) => {
-            if (state.finished || (Date.now() - state.lastOverlayDetectAt) < OVERLAY_COOLDOWN_MS) {
+        const observer = new window.MutationObserver((mutations) => {
+            if (!canEventTriggerOverActiveModal(state, 'overlay') ||
+                (Date.now() - state.lastOverlayDetectAt) < OVERLAY_COOLDOWN_MS
+            ) {
                 return;
             }
             for (const m of mutations) {
@@ -1374,109 +1114,311 @@ export const init = async(configElementId) => {
         observer.observe(document.body, {childList: true});
     }
 
-    // 10b. Automated browsers, autonomous AI agents, and runtime JS integrity check.
     if (config.detectagents) {
         const integrityBaseline = AgentDetector.createIntegrityBaseline();
-
         const runAgentIntegrityCheck = () => {
-            if (isBlockingModalActive() || state.isInternalNav) {
+            if (!canEventTriggerOverActiveModal(state, 'automation_agent') || state.isInternalNav) {
                 return;
             }
             const now = Date.now();
             if ((now - state.lastAgentDetectAt) < AGENT_CHECK_COOLDOWN_MS) {
                 return;
             }
-            const agentResult = AgentDetector.detectAutomationOrAgent();
-            if (agentResult.detected || AgentDetector.isIntegrityTampered(integrityBaseline)) {
+            if (AgentDetector.detectAutomationOrAgent().detected || AgentDetector.isIntegrityTampered(integrityBaseline)) {
                 state.lastAgentDetectAt = now;
                 triggerMajorEvent('automation_agent', 0);
             }
         };
-
         runAgentIntegrityCheck();
         window.setInterval(runAgentIntegrityCheck, AGENT_CHECK_INTERVAL_MS);
     }
+};
 
-    // 10c. Instant same-browser concurrent tab detection via BroadcastChannel (zero false positives when old tab was closed).
-    if (config.detectsession && typeof window.BroadcastChannel === 'function') {
-        try {
-            const channel = new window.BroadcastChannel(`examguardian_attempt_${attemptId}`);
-            channel.addEventListener('message', (e) => {
-                if (state.finished || !e.data || e.data.token === tabToken) {
-                    return;
-                }
-                if (e.data.type === 'claim') {
-                    // Another tab just opened while this tab is still alive -> reply alive & report duplicate session.
-                    channel.postMessage({type: 'alive', token: tabToken});
-                    triggerMajorEvent('duplicate_session', 0);
-                } else if (e.data.type === 'alive') {
-                    // An older tab is confirmed alive right now -> report duplicate session immediately.
-                    triggerMajorEvent('duplicate_session', 0);
-                }
-            });
-            channel.postMessage({type: 'claim', token: tabToken});
-            window.addEventListener('pagehide', () => {
-                channel.close();
-            });
-        } catch (e) {
-            // Ignore BroadcastChannel errors in restricted contexts; server heartbeat remains active.
+/**
+ * Initialise ExamGuardian monitoring on an active quiz attempt page (or lightweight review protection).
+ *
+ * @param {string} configElementId DOM ID of the hidden element holding JSON supervision settings.
+ */
+export const init = async(configElementId) => {
+    const dataEl = document.getElementById(configElementId || 'quizaccess-examguardian-monitor-data');
+    if (!dataEl || !dataEl.dataset.config) {
+        return;
+    }
+
+    let config;
+    try {
+        config = JSON.parse(dataEl.dataset.config);
+    } catch (e) {
+        return;
+    }
+    dataEl.remove();
+
+    const pageContainer = getPageContainer();
+    if (config.reviewonly) {
+        await initReviewProtection(pageContainer, config);
+        return;
+    }
+
+    const attemptId = Number(config.attemptid);
+    const tabToken = getTabToken(attemptId);
+    const fullscreenSupported = Boolean(
+        document.fullscreenEnabled &&
+        document.documentElement &&
+        typeof document.documentElement.requestFullscreen === 'function'
+    );
+    config.requirefullscreen = Boolean(config.requirefullscreen) && fullscreenSupported;
+
+    let initialInactivityCount = 0;
+    try {
+        initialInactivityCount = parseInt(window.sessionStorage.getItem(`examguardian_inact_${attemptId}`) || '0', 10) || 0;
+    } catch (e) {
+        initialInactivityCount = 0;
+    }
+
+    if (config.requirefullscreen && !document.fullscreenElement) {
+        setPageOverlayState(pageContainer, true, true);
+    }
+
+    const state = {
+        activeCount: Number(config.activecount) || 0,
+        graceUsed: Boolean(config.graceused),
+        inactivityCount: initialInactivityCount,
+        finished: false,
+        reviewUrl: config.reviewurl || '',
+        overlayOpen: false,
+        currentOverlayEl: null,
+        previousFocus: null,
+        isInternalNav: false,
+        focusLostAt: null,
+        focusTimer: null,
+        lastActivityAt: Date.now(),
+        lastEventTimes: {},
+        lastOverlayDetectAt: 0,
+        lastAgentDetectAt: 0,
+        consecutiveHeartbeatFails: 0,
+        networkAlertShown: false,
+        currentLogId: 0,
+        modalKind: 'none',
+        triggerInFlight: false,
+        modalClosedAt: 0,
+        lastMajorEventType: '',
+    };
+
+    const isBlockingModalActive = () => (
+        state.finished || state.triggerInFlight || (state.overlayOpen && state.modalKind !== 'minor')
+    );
+
+    const isClientDebounced = (eventType, peekOnly = false) => {
+        const now = Date.now();
+        const prev = state.lastEventTimes[eventType] || 0;
+        if ((now - prev) < CLIENT_DEBOUNCE_MS) {
+            return true;
         }
+        if (!peekOnly) {
+            state.lastEventTimes[eventType] = now;
+        }
+        return false;
+    };
+
+    const strMap = await loadMonitorStrings();
+    let sessionSync = null;
+
+    const overlayController = createOverlayController({
+        pageContainer,
+        config,
+        state,
+        strMap,
+        onSubmitJustification: async(logId, text) => {
+            if (sessionSync) {
+                await sessionSync.submitJustification(logId, text);
+            }
+        },
+    });
+
+    const showFullscreenReentryModal = () => {
+        overlayController.showMajorModal({
+            modalKind: 'reentry',
+            headerTitle: strMap.modal_header_common,
+            title: strMap.modal_title_fullscreen_reentry,
+            badgeText: strMap.modal_badge_reentry,
+            badgeClass: 'text-bg-primary',
+            bodyText: strMap.modal_body_reentry,
+            primaryLabel: strMap.btn_enter_fullscreen_continue,
+            allowJustification: false,
+            onPrimary: returnToTestAction,
+        });
+    };
+
+    const returnToTestAction = () => {
+        const wasDuplicate = state.lastMajorEventType === 'duplicate_session';
+        state.lastMajorEventType = '';
+        overlayController.closeOverlay();
+        if (wasDuplicate && config.logincidents && !state.finished && sessionSync) {
+            sessionSync.syncWithServer('', 0, true).catch(() => null);
+        }
+        if (config.requirefullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen()
+                .then(() => {
+                    window.setTimeout(() => {
+                        if (!document.fullscreenElement && !state.finished && !state.isInternalNav && !isBlockingModalActive()) {
+                            showFullscreenReentryModal();
+                        }
+                    }, 150);
+                    return true;
+                })
+                .catch(() => {
+                    if (!document.fullscreenElement && !state.finished && !state.isInternalNav && !isBlockingModalActive()) {
+                        showFullscreenReentryModal();
+                    }
+                });
+        }
+    };
+
+    const triggerMajorEvent = async(eventType, duration = 0) => {
+        if (!canEventTriggerOverActiveModal(state, eventType) || state.isInternalNav || isClientDebounced(eventType)) {
+            return;
+        }
+        state.triggerInFlight = true;
+        state.lastMajorEventType = eventType;
+
+        try {
+            setPageOverlayState(pageContainer, true, true);
+            let logId = 0;
+            let recordedStatus = '';
+
+            if (config.logincidents) {
+                const resp = await sessionSync.syncWithServer(eventType, duration);
+                if (resp) {
+                    logId = Number(resp.logid) || 0;
+                    recordedStatus = resp.status || '';
+                }
+            } else {
+                const volatileRes = await sessionSync.handleVolatileMajorEvent();
+                logId = volatileRes.logId;
+                recordedStatus = volatileRes.recordedStatus;
+            }
+
+            if (state.finished) {
+                exitFullscreenSafely();
+            }
+
+            const modalOpts = buildMajorModalOptions({
+                config,
+                state,
+                strMap,
+                eventType,
+                recordedStatus,
+                logId,
+                returnToTestAction,
+            });
+            await overlayController.showMajorModal(modalOpts);
+        } finally {
+            state.triggerInFlight = false;
+        }
+    };
+
+    const triggerMinorEvent = (eventType) => {
+        if (state.overlayOpen || state.finished || state.triggerInFlight || isClientDebounced(eventType)) {
+            return;
+        }
+        overlayController.showMinorNotice(eventType);
+        if (config.logincidents && sessionSync) {
+            sessionSync.syncWithServer(eventType, 0).catch(() => null);
+        }
+    };
+
+    const handleSyncResponse = (resp) => {
+        if (resp.finished) {
+            state.finished = true;
+            exitFullscreenSafely();
+            overlayController.showMajorModal({
+                modalKind: 'closed',
+                headerTitle: strMap.modal_header_common,
+                title: strMap.modal_title_closed,
+                badgeText: strMap.modal_badge_closed,
+                badgeClass: 'text-bg-danger',
+                bodyText: (config.messages && config.messages.closed) || strMap.modal_body_closed,
+                primaryLabel: strMap.btn_continue_review,
+                allowJustification: false,
+                onPrimary: () => {
+                    exitFullscreenSafely();
+                    window.location.href = safeSameOriginUrl(resp.reviewurl || state.reviewUrl);
+                },
+            });
+        } else if (resp.duplicatesession && canEventTriggerOverActiveModal(state, 'duplicate_session')) {
+            state.lastMajorEventType = 'duplicate_session';
+            const modalOpts = buildMajorModalOptions({
+                config,
+                state,
+                strMap,
+                eventType: 'duplicate_session',
+                recordedStatus: 'active',
+                logId: resp.logid || 0,
+                returnToTestAction,
+            });
+            overlayController.showMajorModal(modalOpts);
+        }
+    };
+
+    sessionSync = createSessionSync({
+        attemptId,
+        tabToken,
+        config,
+        state,
+        isBlockingModalActive,
+        onNetworkFailure: () => {
+            overlayController.showMajorModal({
+                modalKind: 'network',
+                headerTitle: strMap.modal_header_common,
+                title: strMap.modal_title_network,
+                badgeText: strMap.modal_badge_network,
+                badgeClass: 'text-bg-secondary',
+                bodyText: strMap.modal_body_network,
+                primaryLabel: strMap.btn_return_test,
+                allowJustification: false,
+                onPrimary: overlayController.closeOverlay,
+            });
+        },
+        onSyncResponse: handleSyncResponse,
+        onBroadcastDuplicate: () => {
+            triggerMajorEvent('duplicate_session', 0);
+        },
+    });
+
+    const consoleTitle = (config.messages && config.messages.consoleTitle) || 'Exam Supervision Notice';
+    if (config.detectdevtools && config.messages && config.messages.console) {
+        printConsoleMessage(consoleTitle, config.messages.console);
     }
 
-    // 11. Initial sync (isInit=true to claim ownership cleanly) and periodic heartbeat (isInit=false).
-    if (config.logincidents) {
-        const checkSyncResponse = (resp) => {
-            if (!resp) {
-                return;
-            }
-            if (resp.finished) {
-                showMajorModal({
-                    modalKind: 'closed',
-                    title: strMap.modal_title_closed,
-                    badgeText: strMap.modal_badge_closed,
-                    badgeClass: 'text-bg-danger',
-                    eventDescription: strMap.modal_title_closed,
-                    bodyText: (config.messages && config.messages.closed) || strMap.modal_body_closed,
-                    primaryLabel: strMap.btn_continue_review,
-                    allowJustification: false,
-                    onPrimary: () => {
-                        window.location.href = resp.reviewurl || state.reviewUrl || window.location.href;
-                    },
-                });
-            } else if (resp.duplicatesession && !isBlockingModalActive()) {
-                state.lastMajorEventType = 'duplicate_session';
-                const max = Number(config.maxwarnings) || 0;
-                const limitReachedNoAutoClose = max > 0 && !config.autoclose && Number(resp.activecount) >= max;
-                const dupBadgeText = limitReachedNoAutoClose
-                    ? strMap.modal_badge_limit_exceeded
-                    : (max > 0 ? formatStr(strMap.modal_badge_counter, {current: resp.activecount, max}) : '');
-                const dupBodyText = limitReachedNoAutoClose
-                    ? strMap.modal_body_limit_reached_no_autoclose
-                    : (config.messages.modal || strMap.event_duplicate_session);
+    bindNavigationTracking(state, pageContainer, config);
+    bindContentDetectors({config, state, triggerMinorEvent, triggerMajorEvent});
+    bindKeyboardAndPrintDetectors({config, state, pageContainer, consoleTitle, triggerMinorEvent, triggerMajorEvent});
+    const onIframeFocusLeave = bindFocusDetector({
+        config,
+        state,
+        pageContainer,
+        overlayController,
+        triggerMajorEvent,
+    });
+    bindSameOriginEditorIframes({
+        config,
+        state,
+        pageContainer,
+        triggerMinorEvent,
+        onRealFocusLeave: onIframeFocusLeave,
+    });
+    bindEnvironmentAndAgentDetectors({
+        config,
+        state,
+        strMap,
+        isBlockingModalActive,
+        isClientDebounced,
+        overlayController,
+        showFullscreenReentryModal,
+        returnToTestAction,
+        triggerMajorEvent,
+    });
 
-                showMajorModal({
-                    modalKind: 'major',
-                    title: strMap.modal_title_warning,
-                    badgeText: dupBadgeText,
-                    badgeClass: 'text-bg-danger',
-                    eventDescription: strMap.event_duplicate_session,
-                    bodyText: dupBodyText,
-                    primaryLabel: strMap.btn_return_test,
-                    allowJustification: true,
-                    logId: resp.logid || 0,
-                    onPrimary: returnToTestAction,
-                });
-            }
-        };
-
-        // Initial load passes isInit=true so resuming an attempt after closing a tab never causes a false positive.
-        syncWithServer('', 0, true).then(checkSyncResponse);
-
-        const hbMs = Math.max(10, Number(config.heartbeatinterval) || 20) * 1000;
-        window.setInterval(() => {
-            if (!state.finished && !isBlockingModalActive()) {
-                syncWithServer('', 0, false).then(checkSyncResponse);
-            }
-        }, hbMs);
-    }
+    sessionSync.startBroadcastChannel();
+    sessionSync.startHeartbeat();
 };
