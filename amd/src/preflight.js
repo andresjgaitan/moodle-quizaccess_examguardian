@@ -94,20 +94,57 @@ const widenPreflightModal = (form) => {
     let recentering = false;
     let boundDialog = null;
 
-    const centerDialog = (dialog) => {
-        if (!dialog || recentering || window.innerWidth < 768) {
+    const mobileResetProps = ['left', 'top', 'right', 'bottom', 'width', 'height'];
+    const desktopClearProps = ['top', 'right', 'bottom', 'width', 'height'];
+
+    const applyDialogStyles = (dialog, targetStyles, clearProps = []) => {
+        const needsStyle = Object.entries(targetStyles).some(
+            ([prop, val]) => dialog.style.getPropertyValue(prop) !== val
+        );
+        const needsClear = clearProps.some((prop) => dialog.style.getPropertyValue(prop) !== '');
+        if (!needsStyle && !needsClear) {
             return;
         }
-        if (dialog.classList.contains('moodle-dialogue') && dialog.offsetWidth > 0) {
-            const targetLeft = `${Math.max(16, Math.round((window.innerWidth - dialog.offsetWidth) / 2))}px`;
-            if (dialog.style.left !== targetLeft) {
-                recentering = true;
-                dialog.style.left = targetLeft;
-                window.setTimeout(() => {
-                    recentering = false;
-                }, 0);
-            }
+        recentering = true;
+        clearProps.forEach((prop) => {
+            dialog.style.removeProperty(prop);
+        });
+        Object.entries(targetStyles).forEach(([prop, val]) => {
+            dialog.style.setProperty(prop, val);
+        });
+        window.setTimeout(() => {
+            recentering = false;
+        }, 0);
+    };
+
+    const centerDialog = (dialog) => {
+        if (!dialog || recentering || !dialog.classList.contains('moodle-dialogue')) {
+            return;
         }
+        const vv = window.visualViewport;
+        const viewportWidth = (vv && vv.width > 0) ? vv.width : window.innerWidth;
+
+        if (viewportWidth < 768) {
+            if (vv && vv.width > 0 && vv.height > 0) {
+                applyDialogStyles(dialog, {
+                    left: `${Math.round(vv.offsetLeft)}px`,
+                    top: `${Math.round(vv.offsetTop)}px`,
+                    width: `${Math.round(vv.width)}px`,
+                    height: `${Math.round(vv.height)}px`,
+                    right: 'auto',
+                    bottom: 'auto',
+                });
+            } else {
+                applyDialogStyles(dialog, {}, mobileResetProps);
+            }
+            return;
+        }
+
+        const targetStyles = {};
+        if (dialog.offsetWidth > 0) {
+            targetStyles.left = `${Math.max(16, Math.round((window.innerWidth - dialog.offsetWidth) / 2))}px`;
+        }
+        applyDialogStyles(dialog, targetStyles, desktopClearProps);
     };
 
     const bindDialog = (dialog) => {
@@ -133,9 +170,14 @@ const widenPreflightModal = (form) => {
             }
         }
 
-        window.addEventListener('resize', () => {
+        const onViewportChange = () => {
             centerDialog(dialog);
-        });
+        };
+        window.addEventListener('resize', onViewportChange);
+        if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+            window.visualViewport.addEventListener('resize', onViewportChange);
+            window.visualViewport.addEventListener('scroll', onViewportChange);
+        }
     };
 
     const initialDialog = form.closest(dialogSelector);

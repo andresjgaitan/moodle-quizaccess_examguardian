@@ -71,13 +71,58 @@ export const getPageContainer = () => (
 );
 
 /**
- * Apply or remove inertness and background blur on the quiz page container.
+ * Synchronise a fixed overlay element to the active visual viewport rectangle so mobile
+ * layout-viewport expansion, pinch-zoom, or virtual keyboards never push or clip modals off-screen.
+ *
+ * @param {HTMLElement|null} el Fixed overlay root element.
+ * @returns {Function} Cleanup callback removing attached viewport listeners.
+ */
+export const bindVisualViewportBox = (el) => {
+    if (!el) {
+        return () => null;
+    }
+    const syncBox = () => {
+        const vv = window.visualViewport;
+        if (vv && vv.width > 0 && vv.height > 0) {
+            el.style.left = `${Math.round(vv.offsetLeft)}px`;
+            el.style.top = `${Math.round(vv.offsetTop)}px`;
+            el.style.width = `${Math.round(vv.width)}px`;
+            el.style.height = `${Math.round(vv.height)}px`;
+            el.style.right = 'auto';
+            el.style.bottom = 'auto';
+        }
+    };
+
+    syncBox();
+
+    const vv = window.visualViewport;
+    if (vv && typeof vv.addEventListener === 'function') {
+        vv.addEventListener('resize', syncBox);
+        vv.addEventListener('scroll', syncBox);
+    }
+    window.addEventListener('resize', syncBox);
+
+    return () => {
+        if (vv && typeof vv.removeEventListener === 'function') {
+            vv.removeEventListener('resize', syncBox);
+            vv.removeEventListener('scroll', syncBox);
+        }
+        window.removeEventListener('resize', syncBox);
+    };
+};
+
+/**
+ * Apply or remove inertness, background blur, and document scroll-lock while an overlay is active.
  *
  * @param {HTMLElement|null} pageContainer Top-level page wrapper element.
  * @param {boolean} active Whether an overlay is currently active.
  * @param {boolean} withBlur Whether to blur the background page content.
  */
 export const setPageOverlayState = (pageContainer, active, withBlur) => {
+    document.documentElement.classList.toggle('quizaccess-examguardian-overlay-open', Boolean(active));
+    if (document.body) {
+        document.body.classList.toggle('quizaccess-examguardian-overlay-open', Boolean(active));
+    }
     if (!pageContainer) {
         return;
     }
@@ -285,12 +330,18 @@ const bindJustificationControls = (overlay, strMap, logId, onSubmitJustification
 export const createOverlayController = ({pageContainer, config, state, strMap, onSubmitJustification}) => {
     let focusReturnEl = null;
     let focusReturnToken = 0;
+    let cleanupFocusReturnViewport = null;
+    let cleanupOverlayViewport = null;
 
     /**
      * Remove the transient focus-return prompt overlay if present and cancel any pending render.
      */
     const hideFocusReturnPrompt = () => {
         focusReturnToken += 1;
+        if (cleanupFocusReturnViewport) {
+            cleanupFocusReturnViewport();
+            cleanupFocusReturnViewport = null;
+        }
         if (focusReturnEl) {
             focusReturnEl.remove();
             focusReturnEl = null;
@@ -314,6 +365,7 @@ export const createOverlayController = ({pageContainer, config, state, strMap, o
             }
             focusReturnEl = node;
             document.body.appendChild(node);
+            cleanupFocusReturnViewport = bindVisualViewportBox(node);
         } catch (e) {
             // Silently ignore template errors.
         }
@@ -324,6 +376,10 @@ export const createOverlayController = ({pageContainer, config, state, strMap, o
      */
     const closeOverlay = () => {
         hideFocusReturnPrompt();
+        if (cleanupOverlayViewport) {
+            cleanupOverlayViewport();
+            cleanupOverlayViewport = null;
+        }
         if (state.currentOverlayEl) {
             state.currentOverlayEl.remove();
             state.currentOverlayEl = null;
@@ -382,6 +438,10 @@ export const createOverlayController = ({pageContainer, config, state, strMap, o
             state.currentOverlayEl = overlay;
             setPageOverlayState(pageContainer, true, true);
             document.body.appendChild(overlay);
+            if (cleanupOverlayViewport) {
+                cleanupOverlayViewport();
+            }
+            cleanupOverlayViewport = bindVisualViewportBox(overlay);
             playAlertSound(config.soundurl || '');
             trapFocus(overlay, closeOverlay);
 
@@ -401,6 +461,10 @@ export const createOverlayController = ({pageContainer, config, state, strMap, o
      */
     const showMajorModal = async(opts) => {
         hideFocusReturnPrompt();
+        if (cleanupOverlayViewport) {
+            cleanupOverlayViewport();
+            cleanupOverlayViewport = null;
+        }
         if (state.currentOverlayEl) {
             state.currentOverlayEl.remove();
             state.currentOverlayEl = null;
@@ -456,6 +520,7 @@ export const createOverlayController = ({pageContainer, config, state, strMap, o
             state.lastActivityAt = Date.now();
             setPageOverlayState(pageContainer, true, true);
             document.body.appendChild(overlay);
+            cleanupOverlayViewport = bindVisualViewportBox(overlay);
             if (SOUND_MODAL_KINDS.includes(modalKind)) {
                 playAlertSound(config.soundurl || '');
             }

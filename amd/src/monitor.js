@@ -28,6 +28,7 @@
 import * as Str from 'core/str';
 import * as AgentDetector from 'quizaccess_examguardian/agent_detector';
 import {
+    bindVisualViewportBox,
     createOverlayController,
     formatStr,
     getPageContainer,
@@ -309,12 +310,17 @@ const initReviewProtection = async(pageContainer, config) => {
 
     let overlayOpen = false;
     let overlayEl = null;
+    let cleanupReviewViewport = null;
     let previousFocus = null;
     let lastShownAt = 0;
     let lastMouseButton = -1;
     let selectionDrag = {active: false, notified: false, x: 0, y: 0};
 
     const closeNotice = () => {
+        if (cleanupReviewViewport) {
+            cleanupReviewViewport();
+            cleanupReviewViewport = null;
+        }
         if (overlayEl) {
             overlayEl.remove();
             overlayEl = null;
@@ -357,6 +363,10 @@ const initReviewProtection = async(pageContainer, config) => {
             overlayEl = node;
             setPageOverlayState(pageContainer, true, true);
             document.body.appendChild(node);
+            if (cleanupReviewViewport) {
+                cleanupReviewViewport();
+            }
+            cleanupReviewViewport = bindVisualViewportBox(node);
             playAlertSound((config && config.soundurl) || '');
             trapFocus(node, closeNotice);
 

@@ -1,6 +1,6 @@
 # ExamGuardian (`quizaccess_examguardian`)
 
-[![Moodle Plugin CI](https://github.com/andresjgaitan/moodle-quizaccess_examguardian/actions/workflows/ci.yml/badge.svg)](https://github.com/andresjgaitan/moodle-quizaccess_examguardian/actions/workflows/ci.yml)
+[![Moodle Plugin CI](https://github.com/http4o4/moodle-quizaccess_examguardian/actions/workflows/ci.yml/badge.svg)](https://github.com/http4o4/moodle-quizaccess_examguardian/actions/workflows/ci.yml)
 [![Moodle 4.5 - 5.3 LTS](https://img.shields.io/badge/Moodle-4.5%20LTS%20%E2%80%93%205.3%20LTS-f98012?logo=moodle&logoColor=white)](https://moodle.org/)
 [![PHP 8.1 - 8.3](https://img.shields.io/badge/PHP-8.1%20%E2%80%93%208.3-777bb4?logo=php&logoColor=white)](https://www.php.net/)
 [![WCAG 2.1 AA](https://img.shields.io/badge/Accessibility-WCAG%202.1%20AA-157347)](https://www.w3.org/WAI/WCAG21/quickref/)
@@ -139,11 +139,11 @@ ExamGuardian is engineered with **Privacy by Design** (GDPR Articles 5, 13, 15, 
 1. Copy or clone this repository into your Moodle tree:
    - **Moodle 5.1 – 5.3 LTS (`public/` layout):**
      ```bash
-     git clone https://github.com/andresjgaitan/moodle-quizaccess_examguardian.git public/mod/quiz/accessrule/examguardian
+     git clone https://github.com/http4o4/moodle-quizaccess_examguardian.git public/mod/quiz/accessrule/examguardian
      ```
    - **Moodle 4.5 LTS – 5.0 (classic root layout):**
      ```bash
-     git clone https://github.com/andresjgaitan/moodle-quizaccess_examguardian.git mod/quiz/accessrule/examguardian
+     git clone https://github.com/http4o4/moodle-quizaccess_examguardian.git mod/quiz/accessrule/examguardian
      ```
 2. Run the Moodle CLI upgrade (or visit *Site administration → Notifications*):
    ```bash

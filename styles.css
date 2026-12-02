@@ -164,6 +164,7 @@
 
 .mform .quizaccess-examguardian-fullwidth-check .form-check > .form-check-input,
 .mform .quizaccess-examguardian-grid2 .form-check > .form-check-input {
+    position: static;
     float: none;
     margin-left: 0;
     margin-right: 0;
@@ -542,11 +543,127 @@ body.jsenabled.path-mod-quiz .quizattempt:has(#mod_quiz_preflight_form [data-reg
     pointer-events: none;
 }
 
+@media (max-width: 767.98px) {
+    .moodle-dialogue-base .moodle-dialogue.mod_quiz_preflight_popup.quizaccess-examguardian-preflight-modal-wide,
+    .moodle-dialogue-base .moodle-dialogue.mod_quiz_preflight_popup:has([data-region="eg-preflight"]) {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        width: auto;
+        max-width: 100%;
+        height: auto;
+        max-height: none;
+        margin: 0;
+    }
+
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup.quizaccess-examguardian-preflight-modal-wide
+    .moodle-dialogue-wrap.moodle-dialogue-content,
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup:has([data-region="eg-preflight"])
+    .moodle-dialogue-wrap.moodle-dialogue-content {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 100%;
+        height: 100%;
+        max-height: 100%;
+        overflow: hidden;
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup.quizaccess-examguardian-preflight-modal-wide
+    .moodle-dialogue-wrap
+    .moodle-dialogue-hd,
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup:has([data-region="eg-preflight"])
+    .moodle-dialogue-wrap
+    .moodle-dialogue-hd {
+        flex: 0 0 auto;
+    }
+
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup.quizaccess-examguardian-preflight-modal-wide
+    .moodle-dialogue-wrap
+    .moodle-dialogue-bd,
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup:has([data-region="eg-preflight"])
+    .moodle-dialogue-wrap
+    .moodle-dialogue-bd {
+        box-sizing: border-box;
+        max-width: 100%;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        padding: 0.75rem 0.75rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .moodle-dialogue-base .moodle-dialogue.mod_quiz_preflight_popup .quizaccess-examguardian-preflight-card {
+        box-sizing: border-box;
+        max-width: 100%;
+    }
+
+    .moodle-dialogue-base .moodle-dialogue.mod_quiz_preflight_popup .moodle-dialogue-bd #mod_quiz_preflight_form .fitem,
+    .moodle-dialogue-base .moodle-dialogue.mod_quiz_preflight_popup .moodle-dialogue-bd #mod_quiz_preflight_form .row {
+        margin-left: 0;
+        margin-right: 0;
+        max-width: 100%;
+    }
+
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup
+    .moodle-dialogue-bd
+    #mod_quiz_preflight_form
+    .fitem > .col-md-3,
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup
+    .moodle-dialogue-bd
+    #mod_quiz_preflight_form
+    .fitem > .col-md-9 {
+        padding-left: 0;
+        padding-right: 0;
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 419.98px) {
+    .quizaccess-examguardian-check-item {
+        flex-wrap: wrap;
+    }
+}
+
 @media (min-width: 768px) {
     .moodle-dialogue-base .moodle-dialogue.mod_quiz_preflight_popup.quizaccess-examguardian-preflight-modal-wide,
+    .moodle-dialogue-base .moodle-dialogue.mod_quiz_preflight_popup:has([data-region="eg-preflight"]),
     .modal-dialog.quizaccess-examguardian-preflight-modal-wide {
         width: calc(100vw - 2rem);
         max-width: 960px;
+    }
+
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup.quizaccess-examguardian-preflight-modal-wide
+    .moodle-dialogue-wrap
+    .moodle-dialogue-bd,
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup:has([data-region="eg-preflight"])
+    .moodle-dialogue-wrap
+    .moodle-dialogue-bd {
+        max-height: calc(100dvh - 7rem);
+        overflow-y: auto;
+        overflow-x: hidden;
     }
 }
 
@@ -751,8 +868,16 @@ body.quizaccess-examguardian-noselect .sortablelist {
     -webkit-touch-callout: default;
 }
 
-/* --- Active attempt overlays (minor = dark only; major/inactivity/reentry = dark + blur) --- */
+/* --- Active attempt overlays (blurred dark modals + scroll lock + visual-viewport containment) --- */
+html.quizaccess-examguardian-overlay-open,
+body.quizaccess-examguardian-overlay-open {
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
 .quizaccess-examguardian-content-blurred {
+    overflow-x: clip;
+    clip-path: inset(0);
     /* stylelint-disable-next-line declaration-no-important */
     filter: blur(10px) !important;
     /* stylelint-disable-next-line declaration-no-important */
@@ -793,14 +918,17 @@ body.quizaccess-examguardian-noselect .sortablelist {
 }
 
 .quizaccess-examguardian-overlay {
+    box-sizing: border-box;
     position: fixed;
     inset: 0;
     z-index: 10050;
     display: flex;
     align-items: center;
     justify-content: center;
+    max-width: 100%;
     padding: 1rem;
     overflow-y: auto;
+    overflow-x: hidden;
     background-color: rgba(0, 0, 0, 0.55);
     animation: eg-overlay-fade 0.18s ease-out;
 }
@@ -812,11 +940,12 @@ body.quizaccess-examguardian-noselect .sortablelist {
 }
 
 .quizaccess-examguardian-dialog {
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     width: 100%;
     max-width: 540px;
-    max-height: calc(100dvh - 2rem);
+    max-height: 100%;
     margin: auto;
     background-color: var(--bs-body-bg, #fff);
     color: var(--bs-body-color, #212529);
@@ -840,6 +969,7 @@ body.quizaccess-examguardian-noselect .sortablelist {
     padding: 1rem 1.25rem;
     border-bottom: 1px solid var(--bs-border-color, #dee2e6);
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
@@ -861,16 +991,20 @@ body.quizaccess-examguardian-noselect .sortablelist {
     font-size: 23px;
     font-weight: 600;
     line-height: 1.25;
+    overflow-wrap: anywhere;
 }
 
 .quizaccess-examguardian-focus-return {
+    box-sizing: border-box;
     position: fixed;
     inset: 0;
     z-index: 10040;
     display: flex;
     align-items: center;
     justify-content: center;
+    max-width: 100%;
     padding: 1rem;
+    overflow-x: hidden;
     pointer-events: none;
     background-color: rgba(0, 0, 0, 0.45);
 }
@@ -930,6 +1064,22 @@ body.quizaccess-examguardian-noselect .sortablelist {
     border-radius: var(--bs-border-radius, 0.5rem);
     background-color: var(--bs-tertiary-bg, #f8f9fa);
     border: 1px solid var(--bs-border-color, #dee2e6);
+}
+
+@media (max-width: 575.98px) {
+    .quizaccess-examguardian-overlay {
+        padding: 0.75rem;
+    }
+
+    .quizaccess-examguardian-dialog-header,
+    .quizaccess-examguardian-dialog-body,
+    .quizaccess-examguardian-dialog-footer {
+        padding: 0.85rem 1rem;
+    }
+
+    .quizaccess-examguardian-event-title {
+        font-size: 1.15rem;
+    }
 }
 
 /* --- Teacher report dashboard --- */
