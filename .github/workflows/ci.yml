@@ -1,0 +1,143 @@
+name: Moodle Plugin CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: PHP ${{ matrix.php }} · ${{ matrix.moodle-branch }} · ${{ matrix.database }}
+    runs-on: ubuntu-24.04
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
+          MARIADB_CHARACTER_SET_SERVER: utf8mb4
+          MARIADB_COLLATION_SERVER: utf8mb4_unicode_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: '8.1'
+            moodle-branch: 'MOODLE_405_STABLE'
+            database: 'pgsql'
+            node: '18'
+          - php: '8.3'
+            moodle-branch: 'MOODLE_405_STABLE'
+            database: 'mariadb'
+            node: '18'
+          - php: '8.3'
+            moodle-branch: 'MOODLE_503_STABLE'
+            database: 'pgsql'
+            node: '22'
+          - php: '8.3'
+            moodle-branch: 'MOODLE_503_STABLE'
+            database: 'mariadb'
+            node: '22'
+
+    steps:
+      - name: Check out plugin repository
+        uses: actions/checkout@v6
+        with:
+          path: plugin
+
+      - name: Set up PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pgsql, mysqli, intl, zip, gd, soap, exif, sodium
+          ini-values: max_input_vars=5000
+          coverage: none
+
+      - name: Set up Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+
+      - name: Install moodle-plugin-ci v4
+        run: |
+          composer create-project -n --no-dev --prefer-dist moodlehq/moodle-plugin-ci ci ^4
+          echo "$GITHUB_WORKSPACE/ci/bin" >> $GITHUB_PATH
+          echo "$GITHUB_WORKSPACE/ci/vendor/bin" >> $GITHUB_PATH
+
+      - name: Install en_AU.UTF-8 locale for Moodle PHPUnit
+        run: sudo locale-gen en_AU.UTF-8
+
+      - name: Install Moodle ${{ matrix.moodle-branch }} and plugin
+        env:
+          DB: ${{ matrix.database }}
+          MOODLE_BRANCH: ${{ matrix.moodle-branch }}
+        run: |
+          moodle-plugin-ci install \
+            --plugin=./plugin \
+            --db-type="$DB" \
+            --db-host=127.0.0.1
+
+      - name: PHP Lint
+        if: always()
+        run: moodle-plugin-ci phplint
+
+      - name: Moodle Code Checker (PHPCS)
+        if: always()
+        run: moodle-plugin-ci phpcs
+
+      - name: Moodle PHPDoc Checker
+        if: always()
+        run: moodle-plugin-ci phpdoc --max-warnings 0
+
+      - name: Savepoints Check
+        if: always()
+        run: moodle-plugin-ci savepoints
+
+      - name: Mustache Lint
+        if: always()
+        run: moodle-plugin-ci mustache
+
+      - name: Grunt (JS / ESLint / Stylelint / AMD build check)
+        if: always()
+        run: moodle-plugin-ci grunt
+
+      - name: Moodle Plugin Validation
+        if: always()
+        run: moodle-plugin-ci validate
+
+      - name: PHPUnit Test Suite
+        if: always()
+        run: moodle-plugin-ci phpunit
+
+      - name: Behat Test Suite
+        if: always() && matrix.moodle-branch == 'MOODLE_503_STABLE' && matrix.database == 'pgsql'
+        run: moodle-plugin-ci behat --profile chrome

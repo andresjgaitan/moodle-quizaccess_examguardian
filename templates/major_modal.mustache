@@ -1,0 +1,129 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    @template quizaccess_examguardian/major_modal
+
+    Blurred dark overlay modal for major violations, inactivity notice, fullscreen re-entry,
+    network alert, and authoritative auto-close.
+
+    Example context (json):
+    {
+        "headertitle": "Hold on...",
+        "subtitle": "Incident detected",
+        "hasbadge": true,
+        "badgetext": "Incident 1 of 5",
+        "badgeclass": "text-bg-warning text-dark",
+        "haseventtitle": true,
+        "eventtitle": "Tab switch or window change",
+        "haseventdescription": true,
+        "eventdescription": "You left the exam tab or window (or opened another application).",
+        "hastrackingbox": true,
+        "hastrackingnote": true,
+        "trackingnote": "A record is kept of all incidents related to actions that could be used to cheat during an exam or alter its result.",
+        "hasremainingnotice": true,
+        "remainingbold": "You have 4 chance(s) left",
+        "remainingtail": "before this exam attempt is automatically finished (keeping your saved answers).",
+        "hasstatusnote": false,
+        "statusnote": "",
+        "bodytext": "Click \"Return to exam\" to continue.",
+        "allowjustification": true,
+        "justificationlink": "Do you think this was an error?",
+        "justificationlabel": "Optional brief note for your teacher",
+        "justificationplaceholder": "Briefly describe the technical or environment reason...",
+        "timernote": "If the exam has a timer, time will continue running while you write.",
+        "art9note": "Describe only the technical or environmental reason. Do not include sensitive personal data.",
+        "submitandreturnlabel": "Submit justification and return to exam",
+        "primarylabel": "Return to exam"
+    }
+}}
+<div class="quizaccess-examguardian-overlay quizaccess-examguardian-overlay-blur"
+     role="alertdialog"
+     aria-modal="true"
+     aria-labelledby="eg-major-title"
+     aria-describedby="eg-major-desc"
+     data-region="eg-major-overlay">
+    <div class="quizaccess-examguardian-dialog" tabindex="-1" data-region="eg-dialog">
+        <div class="quizaccess-examguardian-dialog-header">
+            <div class="quizaccess-examguardian-dialog-header-main">
+                {{> quizaccess_examguardian/icon_guardian}}
+                <h2 id="eg-major-title" class="h5 mb-0">{{headertitle}}</h2>
+            </div>
+            {{#hasbadge}}
+            <span class="badge {{badgeclass}}" id="eg-major-badge">{{badgetext}}</span>
+            {{/hasbadge}}
+        </div>
+        <div class="quizaccess-examguardian-dialog-body">
+            <div id="eg-major-desc">
+                {{#hasbadge}}
+                <span class="visually-hidden">{{badgetext}}. </span>
+                {{/hasbadge}}
+                <p class="quizaccess-examguardian-dialog-subtitle mb-2">{{subtitle}}</p>
+                {{#haseventtitle}}
+                <p class="quizaccess-examguardian-event-title mb-1">{{eventtitle}}</p>
+                {{/haseventtitle}}
+                {{#haseventdescription}}
+                <p class="mb-2">{{eventdescription}}</p>
+                {{/haseventdescription}}
+                {{#hastrackingbox}}
+                <div class="small text-muted quizaccess-examguardian-tracking-note mb-2">
+                    {{#hastrackingnote}}
+                    <p class="mb-0">{{trackingnote}}</p>
+                    {{/hastrackingnote}}
+                    {{#hasremainingnotice}}
+                    <p class="mb-0{{#hastrackingnote}} mt-2{{/hastrackingnote}}"><strong>{{remainingbold}}</strong> {{remainingtail}}</p>
+                    {{/hasremainingnotice}}
+                    {{#hasstatusnote}}
+                    <p class="mb-0{{#hastrackingnote}} mt-2{{/hastrackingnote}}">{{statusnote}}</p>
+                    {{/hasstatusnote}}
+                </div>
+                {{/hastrackingbox}}
+                <p class="mb-2 quizaccess-examguardian-multiline">{{bodytext}}</p>
+            </div>
+
+            {{#allowjustification}}
+            <div class="mt-2">
+                <button type="button"
+                        class="btn btn-link btn-sm p-0 text-decoration-underline"
+                        data-action="eg-toggle-justification"
+                        aria-expanded="false"
+                        aria-controls="eg-justification-panel">
+                    {{justificationlink}}
+                </button>
+                <div id="eg-justification-panel"
+                     class="quizaccess-examguardian-justification-box d-none"
+                     data-region="eg-justification-panel">
+                    <label for="eg-justification-input" class="form-label small fw-semibold mb-1">{{justificationlabel}}</label>
+                    <textarea id="eg-justification-input"
+                              class="form-control form-control-sm"
+                              rows="3"
+                              maxlength="300"
+                              aria-describedby="eg-just-timer eg-just-art9"
+                              data-region="eg-justification-input"
+                              placeholder="{{justificationplaceholder}}"></textarea>
+                    <div class="d-flex justify-content-between align-items-center mt-1 small text-muted">
+                        <span id="eg-just-timer">{{timernote}}</span>
+                        <span data-region="eg-char-counter" aria-hidden="true">0/300</span>
+                    </div>
+                    <span class="visually-hidden" aria-live="polite" data-region="eg-char-live"></span>
+                    <p id="eg-just-art9" class="small text-muted mt-1 mb-0">{{art9note}}</p>
+                </div>
+            </div>
+            {{/allowjustification}}
+        </div>
+        <div class="quizaccess-examguardian-dialog-footer">
+            {{#allowjustification}}
+            <button type="button" class="btn btn-primary d-none" data-action="eg-submit-justification">
+                {{submitandreturnlabel}}
+            </button>
+            {{/allowjustification}}
+            <button type="button" class="btn btn-primary" data-action="eg-primary-action">
+                {{primarylabel}}
+            </button>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,163 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    @template quizaccess_examguardian/preflight_checklist
+
+    Preflight commitment, active rules summary, privacy notice, and automated technical checklist.
+
+    Example context (json):
+    {
+        "ispreview": false,
+        "title": "Exam supervision conditions",
+        "introparagraphs": [
+            {
+                "hasleadheading": true,
+                "leadheading": "Important:",
+                "text": "this exam includes techniques to detect potential cheating and ensure fair conditions for all students."
+            },
+            {
+                "hasleadheading": false,
+                "leadheading": "",
+                "text": "By taking this exam, you commit to acting with honesty and professional integrity."
+            }
+        ],
+        "rules_heading": "Review the active rules before starting:",
+        "hasrules": true,
+        "rules": [
+            {"text": "Stay on the exam tab and window."}
+        ],
+        "attention_title": "Attention:",
+        "limitnote": "If you commit 5 of the incidents listed above, it will be flagged for teacher review.",
+        "privacynote": "Privacy notice: Detected incidents will be saved and automatically deleted after 180 days.",
+        "hassitepolicy": true,
+        "sitepolicyurl": "https://example.edu/privacy",
+        "sitepolicylabel": "View site privacy policy",
+        "checks_heading": "System check:",
+        "check_js_label": "JavaScript and connection ready",
+        "check_js_help": "Check your internet connection and ensure JavaScript is enabled.",
+        "check_js_help_aria": "Help about JavaScript and connection ready",
+        "check_focus_label": "Exam window active in foreground",
+        "check_focus_help": "Stay inside the exam window at all times.",
+        "check_focus_help_aria": "Help about Exam window active in foreground",
+        "checkagents": true,
+        "check_agents_label": "Standard browser without automation or AI agents",
+        "check_agents_help": "Open the exam in a standard browser without automation extensions.",
+        "check_agents_help_aria": "Help about Standard browser without automation or AI agents",
+        "status_pending": "Pending",
+        "noscript_warning": "JavaScript is disabled or blocked in your browser.",
+        "preview_badge": "Teacher preview mode"
+    }
+}}
+<div class="quizaccess-examguardian-preflight-card p-3 mb-3" data-region="eg-preflight">
+    <noscript>
+        <div class="alert alert-danger mb-3" role="alert">
+            {{noscript_warning}}
+        </div>
+    </noscript>
+
+    {{#ispreview}}
+    <div class="alert alert-info mb-3" role="status">
+        {{preview_badge}}
+    </div>
+    {{/ispreview}}
+
+    <div class="quizaccess-examguardian-preflight-header mb-3">
+        {{> quizaccess_examguardian/icon_guardian}}
+        <h3 class="h5 fw-bold mb-0">{{title}}</h3>
+    </div>
+
+    <div class="quizaccess-examguardian-commitment-box mb-3">
+        {{#introparagraphs}}
+        <p class="quizaccess-examguardian-intro-paragraph quizaccess-examguardian-multiline">{{#hasleadheading}}<strong class="d-block">{{leadheading}}</strong>{{/hasleadheading}}{{text}}</p>
+        {{/introparagraphs}}
+    </div>
+
+    <div class="quizaccess-examguardian-preflight-grid">
+        <div class="quizaccess-examguardian-preflight-col-left">
+            {{#hasrules}}
+            <p class="mb-2"><strong>{{rules_heading}}</strong></p>
+            <ul class="mb-0 ps-3">
+                {{#rules}}
+                <li class="mb-1">{{text}}</li>
+                {{/rules}}
+            </ul>
+            {{/hasrules}}
+        </div>
+
+        <div class="quizaccess-examguardian-preflight-col-right">
+            <div class="quizaccess-examguardian-limit-alert mb-3" role="note">
+                <div class="fw-semibold mb-1">{{attention_title}}</div>
+                <div class="small">{{limitnote}}</div>
+            </div>
+
+            <p class="mb-2"><strong>{{checks_heading}}</strong></p>
+            <div class="d-flex flex-column gap-2 mb-3" data-region="eg-checklist" aria-live="polite">
+                <div class="quizaccess-examguardian-check-item" data-check="js">
+                    <div class="d-flex align-items-center gap-2 quizaccess-examguardian-check-main">
+                        <span class="quizaccess-examguardian-check-icon" data-role="icon" aria-hidden="true">&#9711;</span>
+                        <span>{{check_js_label}}</span>
+                        <button type="button"
+                                class="btn btn-link p-0 quizaccess-examguardian-check-help"
+                                data-action="eg-check-help"
+                                data-help-content="{{check_js_help}}"
+                                aria-expanded="false"
+                                aria-label="{{check_js_help_aria}}">
+                            {{#pix}}help, core{{/pix}}
+                        </button>
+                    </div>
+                    <span class="badge text-bg-secondary" data-role="status">{{status_pending}}</span>
+                </div>
+
+                <div class="quizaccess-examguardian-check-item" data-check="focus">
+                    <div class="d-flex align-items-center gap-2 quizaccess-examguardian-check-main">
+                        <span class="quizaccess-examguardian-check-icon" data-role="icon" aria-hidden="true">&#9711;</span>
+                        <span>{{check_focus_label}}</span>
+                        <button type="button"
+                                class="btn btn-link p-0 quizaccess-examguardian-check-help"
+                                data-action="eg-check-help"
+                                data-help-content="{{check_focus_help}}"
+                                aria-expanded="false"
+                                aria-label="{{check_focus_help_aria}}">
+                            {{#pix}}help, core{{/pix}}
+                        </button>
+                    </div>
+                    <span class="badge text-bg-secondary" data-role="status">{{status_pending}}</span>
+                </div>
+
+                {{#checkagents}}
+                <div class="quizaccess-examguardian-check-item" data-check="agents">
+                    <div class="d-flex align-items-center gap-2 quizaccess-examguardian-check-main">
+                        <span class="quizaccess-examguardian-check-icon" data-role="icon" aria-hidden="true">&#9711;</span>
+                        <span>{{check_agents_label}}</span>
+                        <button type="button"
+                                class="btn btn-link p-0 quizaccess-examguardian-check-help"
+                                data-action="eg-check-help"
+                                data-help-content="{{check_agents_help}}"
+                                aria-expanded="false"
+                                aria-label="{{check_agents_help_aria}}">
+                            {{#pix}}help, core{{/pix}}
+                        </button>
+                    </div>
+                    <span class="badge text-bg-secondary" data-role="status">{{status_pending}}</span>
+                </div>
+                {{/checkagents}}
+            </div>
+        </div>
+    </div>
+
+    <div class="alert alert-secondary py-2 px-3 small mt-3 mb-0">
+        <span>{{privacynote}}</span>
+        {{#hassitepolicy}}
+        <div class="mt-1">
+            <a href="{{sitepolicyurl}}" target="_blank" rel="noopener noreferrer" class="alert-link">
+                {{sitepolicylabel}}
+            </a>
+        </div>
+        {{/hassitepolicy}}
+    </div>
+</div>

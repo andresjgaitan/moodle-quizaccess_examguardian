@@ -1,0 +1,1195 @@
+/**
+ * Encapsulated Bootstrap 4/5 theme-agnostic styles for quizaccess_examguardian.
+ *
+ * Compatible with Moodle 4.5 LTS (Bootstrap 4) through Moodle 5.3 LTS (Bootstrap 5).
+ * Verified against Boost core_form templates:
+ * - element-advcheckbox.mustache (.col-md-9.checkbox > .form-check)
+ * - element-template.mustache (.col-md-3.col-form-label + .col-md-9.felement)
+ *
+ * @package    quizaccess_examguardian
+ * @copyright  2026 Andrés Gaitán <andresjgaitan@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+/* --- Cross-version BS4/BS5 encapsulated utilities for Moodle 4.5 LTS - 5.3 LTS --- */
+.quizaccess-examguardian-mode-wrapper .visually-hidden,
+.quizaccess-examguardian-preflight-card .visually-hidden,
+.quizaccess-examguardian-overlay .visually-hidden,
+.quizaccess-examguardian-report .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.quizaccess-examguardian-mode-wrapper .fw-semibold,
+.quizaccess-examguardian-preflight-card .fw-semibold,
+.quizaccess-examguardian-overlay .fw-semibold,
+.quizaccess-examguardian-report .fw-semibold {
+    font-weight: 600;
+}
+
+.quizaccess-examguardian-mode-wrapper .ms-1,
+.quizaccess-examguardian-report .ms-1 {
+    margin-left: 0.25rem;
+}
+
+.quizaccess-examguardian-preflight-card .ps-3 {
+    padding-left: 1rem;
+}
+
+.quizaccess-examguardian-preflight-card .gap-2,
+.quizaccess-examguardian-report .gap-2 {
+    gap: 0.5rem;
+}
+
+/* High-contrast encapsulated badges (WCAG 2.1 AA/AAA in Boost Light, Boost Dark, BS4, and BS5). */
+.quizaccess-examguardian-badge-info {
+    background-color: #0a5c70;
+    color: #fff;
+}
+
+.quizaccess-examguardian-badge-danger,
+.quizaccess-examguardian-preflight-card .badge.text-bg-danger,
+.quizaccess-examguardian-overlay .badge.text-bg-danger,
+.quizaccess-examguardian-report .badge.text-bg-danger {
+    background-color: #b91c1c;
+    color: #fff;
+}
+
+.quizaccess-examguardian-badge-warning,
+.quizaccess-examguardian-mode-wrapper .badge.text-bg-warning,
+.quizaccess-examguardian-overlay .badge.text-bg-warning,
+.quizaccess-examguardian-report .badge.text-bg-warning {
+    background-color: #ffc107;
+    color: #1f2937;
+}
+
+.quizaccess-examguardian-mode-wrapper .badge.text-bg-primary,
+.quizaccess-examguardian-overlay .badge.text-bg-primary {
+    background-color: #0f6cbf;
+    color: #fff;
+}
+
+.quizaccess-examguardian-preflight-card .badge.text-bg-success {
+    background-color: #157347;
+    color: #fff;
+}
+
+.quizaccess-examguardian-preflight-card .badge.text-bg-secondary,
+.quizaccess-examguardian-overlay .badge.text-bg-secondary,
+.quizaccess-examguardian-report .badge.text-bg-secondary {
+    background-color: #5c636a;
+    color: #fff;
+}
+
+.quizaccess-examguardian-report .badge.text-bg-dark {
+    background-color: #212529;
+    color: #fff;
+}
+
+/* --- Settings form: full-width checkboxes & 2-column desktop accordion layout --- */
+.mform .quizaccess-examguardian-fullwidth-check .fitem {
+    margin-left: 0;
+    margin-right: 0;
+    margin-bottom: 0.65rem;
+}
+
+.mform .quizaccess-examguardian-fullwidth-check .fitem > .col-form-label,
+.mform .quizaccess-examguardian-fullwidth-check .fitem > .col-md-3 {
+    display: none;
+}
+
+.mform .quizaccess-examguardian-fullwidth-check .fitem > .col-md-9,
+.mform .quizaccess-examguardian-fullwidth-check .fitem > .checkbox {
+    flex: 0 0 100%;
+    max-width: 100%;
+    width: 100%;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.quizaccess-examguardian-grid2 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.5rem 1.75rem;
+    align-items: start;
+}
+
+@media (min-width: 768px) {
+    .quizaccess-examguardian-grid2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.mform .quizaccess-examguardian-grid2 .fitem {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    margin: 0 0 0.65rem 0;
+    padding: 0;
+}
+
+/* Advcheckbox rows inside 2-column grid: hide empty left col-md-3, keep ? always inline to the right. */
+.mform .quizaccess-examguardian-grid2 .fitem:has(.checkbox) > .col-form-label,
+.mform .quizaccess-examguardian-grid2 .fitem:has(.checkbox) > .col-md-3 {
+    display: none;
+}
+
+.mform .quizaccess-examguardian-grid2 .fitem:has(.checkbox) > .col-md-9,
+.mform .quizaccess-examguardian-grid2 .fitem:has(.checkbox) > .checkbox {
+    flex: 0 0 100%;
+    max-width: 100%;
+    width: 100%;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.mform .quizaccess-examguardian-fullwidth-check .form-check,
+.mform .quizaccess-examguardian-grid2 .form-check {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 0.4rem;
+    padding-left: 0;
+    margin-bottom: 0;
+    min-width: 0;
+    width: 100%;
+}
+
+.mform .quizaccess-examguardian-fullwidth-check .form-check > .form-check-input,
+.mform .quizaccess-examguardian-grid2 .form-check > .form-check-input {
+    position: static;
+    float: none;
+    margin-left: 0;
+    margin-right: 0;
+    margin-top: 0.25rem;
+    flex: 0 0 auto;
+}
+
+.mform .quizaccess-examguardian-fullwidth-check .form-check > label,
+.mform .quizaccess-examguardian-fullwidth-check .form-check > span,
+.mform .quizaccess-examguardian-grid2 .form-check > label,
+.mform .quizaccess-examguardian-grid2 .form-check > span {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: normal;
+    margin-bottom: 0;
+    cursor: pointer;
+}
+
+.mform .quizaccess-examguardian-fullwidth-check .form-check > div,
+.mform .quizaccess-examguardian-grid2 .form-check > div {
+    flex: 0 0 auto;
+    margin-left: 0;
+    margin-top: 0.05rem;
+}
+
+/* Text / numeric rows inside 2-column grid: stack label+? above compact input with flex-basis: auto (zero overlap). */
+.mform .quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]),
+.mform .quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+}
+
+.mform .quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) > .col-form-label,
+.mform .quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) > .col-md-3,
+.mform .quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) > .col-form-label,
+.mform .quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) > .col-md-3 {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0.35rem;
+    text-align: left;
+    padding: 0 0 0.25rem 0;
+}
+
+.mform .quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) > .col-form-label > label,
+.mform .quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) > .col-form-label > label {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: normal;
+    margin-bottom: 0;
+}
+
+.mform .quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) .form-label-addon,
+.mform .quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) .form-label-addon {
+    flex: 0 0 auto;
+    margin-left: 0;
+}
+
+.mform .quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) > .felement,
+.mform .quizaccess-examguardian-grid2 .fitem:has([data-fieldtype="text"]) > .col-md-9,
+.mform .quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) > .felement,
+.mform .quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) > .col-md-9 {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+}
+
+.mform .quizaccess-examguardian-grid2 .fitem:has(input[type="text"]) input[type="text"] {
+    max-width: 110px;
+}
+
+/* Preserve paragraph line breaks safely (no HTML injection) in popovers and student messages. */
+.quizaccess-examguardian-popover .popover-body,
+.quizaccess-examguardian-inline-popover,
+.quizaccess-examguardian-multiline {
+    white-space: pre-line;
+}
+
+.quizaccess-examguardian-honesty-note p {
+    margin-bottom: 0.5rem;
+}
+
+.quizaccess-examguardian-honesty-note p:last-child {
+    margin-bottom: 0;
+}
+
+#id_examguardian_requirefullscreen:disabled {
+    pointer-events: none;
+}
+
+.quizaccess-examguardian-fullscreen-note {
+    margin-top: -0.35rem;
+    margin-bottom: 0.65rem;
+    padding: 0.2rem 0.45rem 0.2rem 1.5rem;
+    border-radius: var(--bs-border-radius-sm, 0.375rem);
+}
+
+@keyframes eg-note-blink {
+    0%,
+    100% {
+        background-color: transparent;
+        box-shadow: 0 0 0 0 rgba(217, 119, 6, 0);
+    }
+
+    16%,
+    50%,
+    84% {
+        background-color: rgba(217, 119, 6, 0.22);
+        box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.55);
+    }
+
+    33%,
+    67% {
+        background-color: transparent;
+        box-shadow: 0 0 0 0 rgba(217, 119, 6, 0);
+    }
+}
+
+.quizaccess-examguardian-note-blink {
+    animation: eg-note-blink 1.4s ease-in-out 1;
+}
+
+/* Inline per-quiz retention days control right below the logincidents checkbox. */
+.mform .quizaccess-examguardian-retention-row {
+    padding-left: 1.5rem;
+    margin-top: -0.25rem;
+    margin-bottom: 0.75rem;
+}
+
+.mform .quizaccess-examguardian-retention-row .fitem {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.5rem;
+    margin-left: 0;
+    margin-right: 0;
+    margin-bottom: 0;
+}
+
+.mform .quizaccess-examguardian-retention-row .fitem > .col-form-label,
+.mform .quizaccess-examguardian-retention-row .fitem > .col-md-3 {
+    flex: 0 1 auto;
+    width: auto;
+    max-width: 100%;
+    padding: 0;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.mform .quizaccess-examguardian-retention-row .fitem > .felement,
+.mform .quizaccess-examguardian-retention-row .fitem > .col-md-9 {
+    flex: 0 1 auto;
+    width: auto;
+    max-width: 100%;
+    padding: 0;
+    align-items: center;
+}
+
+.mform .quizaccess-examguardian-retention-row .fitem > .felement fieldset {
+    width: auto;
+}
+
+.mform .quizaccess-examguardian-retention-row .fitem > .felement .d-flex {
+    gap: 0.5rem;
+}
+
+.mform .quizaccess-examguardian-retention-row input[type="text"] {
+    width: 5.5rem;
+    max-width: 5.5rem;
+}
+
+.mform .quizaccess-examguardian-retention-row .form-control-feedback.invalid-feedback {
+    flex-basis: 100%;
+    margin-top: 0.25rem;
+}
+
+/* --- Settings form: 3 quick mode cards (sibling buttons, no nested interactives) --- */
+.quizaccess-examguardian-mode-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 0.75rem;
+}
+
+.quizaccess-examguardian-mode-card {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    border: 2px solid var(--bs-border-color, #dee2e6);
+    border-radius: var(--bs-border-radius, 0.5rem);
+    background-color: var(--bs-body-bg, #fff);
+    color: var(--bs-body-color, #212529);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.quizaccess-examguardian-mode-card:hover {
+    border-color: var(--bs-primary, #0f6cbf);
+}
+
+.quizaccess-examguardian-mode-card.is-active {
+    border-color: var(--bs-primary, #0f6cbf);
+    background-color: rgba(15, 108, 191, 0.06);
+}
+
+.quizaccess-examguardian-mode-select {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    padding: 0.9rem 2.25rem 0.9rem 1rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    border-radius: var(--bs-border-radius, 0.5rem);
+}
+
+.quizaccess-examguardian-mode-select:focus-visible,
+.quizaccess-examguardian-mode-help:focus-visible,
+.quizaccess-examguardian-accordion-btn:focus-visible {
+    outline: 3px solid var(--bs-focus-ring-color, #0f6cbf);
+    outline-offset: 2px;
+}
+
+.quizaccess-examguardian-mode-title {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 600;
+    font-size: 0.98rem;
+    margin-bottom: 0.25rem;
+}
+
+.quizaccess-examguardian-mode-subtitle {
+    font-size: 0.85rem;
+    color: var(--bs-secondary-color, #6c757d);
+}
+
+.quizaccess-examguardian-mode-help {
+    position: absolute;
+    top: 0.7rem;
+    right: 0.7rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    text-decoration: none;
+    flex-shrink: 0;
+}
+
+.quizaccess-examguardian-mode-help .icon {
+    margin: 0;
+}
+
+.quizaccess-examguardian-inline-popover {
+    position: absolute;
+    z-index: 1060;
+    top: calc(100% + 0.35rem);
+    right: 0;
+    left: 0;
+    padding: 0.65rem 0.8rem;
+    font-size: 0.85rem;
+    color: var(--bs-body-color, #212529);
+    background-color: var(--bs-body-bg, #fff);
+    border: 1px solid var(--bs-border-color, #ced4da);
+    border-radius: var(--bs-border-radius, 0.5rem);
+    box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.18);
+}
+
+/* --- Cross-version BS4/BS5 fine-tuning accordion --- */
+.quizaccess-examguardian-accordion {
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: var(--bs-border-radius, 0.5rem);
+    overflow: hidden;
+}
+
+.quizaccess-examguardian-accordion-item {
+    background-color: var(--bs-body-bg, #fff);
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+}
+
+.quizaccess-examguardian-accordion-item:last-child {
+    border-bottom: 0;
+}
+
+.quizaccess-examguardian-accordion-header {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.quizaccess-examguardian-accordion-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.85rem 1rem;
+    font-weight: 600;
+    font-size: 0.98rem;
+    text-align: left;
+    color: var(--bs-body-color, #212529);
+    background-color: var(--bs-tertiary-bg, #f8f9fa);
+    border: 0;
+    cursor: pointer;
+}
+
+.quizaccess-examguardian-accordion-btn[aria-expanded="true"] {
+    background-color: rgba(15, 108, 191, 0.08);
+}
+
+.quizaccess-examguardian-accordion-panel[hidden] {
+    display: none;
+}
+
+.quizaccess-examguardian-accordion-panel:not([hidden]) {
+    display: block;
+}
+
+.quizaccess-examguardian-accordion-body {
+    padding: 1rem;
+}
+
+/* --- Adaptive ExamGuardian brand icon (currentColor + --eg-icon-bg) & report button --- */
+.quizaccess-examguardian-brand-icon {
+    width: 1.75rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.quizaccess-examguardian-brand-icon.quizaccess-examguardian-header-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-left: 0.5rem;
+    flex-shrink: 0;
+    vertical-align: middle;
+}
+
+.quizaccess-examguardian-report-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    --eg-icon-bg: var(--bs-btn-bg, #0f6cbf);
+}
+
+.quizaccess-examguardian-report-btn .quizaccess-examguardian-brand-icon {
+    width: 2.2rem;
+    height: 2.2rem;
+    margin-right: 5px;
+}
+
+/* --- Preflight checklist, wide modal, commitment hero box & 2-column desktop layout --- */
+/* Prevent flash of preflight instructions on view.php before mod_quiz moves the form into its modal,
+   and hide the start button until YUI mounts the modal so rapid clicks cannot bypass into startattempt.php.
+   Scoped strictly to .tertiary-navigation/.quizattempt so startattempt.php stays 100% visible. */
+body.jsenabled.path-mod-quiz .tertiary-navigation #mod_quiz_preflight_form:has([data-region="eg-preflight"]),
+body.jsenabled.path-mod-quiz .quizattempt #mod_quiz_preflight_form:has([data-region="eg-preflight"]) {
+    display: none;
+}
+
+body.jsenabled.path-mod-quiz .mod_quiz_preflight_popup #mod_quiz_preflight_form:has([data-region="eg-preflight"]) {
+    display: block;
+}
+
+body.jsenabled.path-mod-quiz .tertiary-navigation:has(#mod_quiz_preflight_form [data-region="eg-preflight"]) .quizstartbuttondiv,
+body.jsenabled.path-mod-quiz .quizattempt:has(#mod_quiz_preflight_form [data-region="eg-preflight"]) .quizstartbuttondiv {
+    visibility: hidden;
+    pointer-events: none;
+}
+
+@media (max-width: 767.98px) {
+    .moodle-dialogue-base .moodle-dialogue.mod_quiz_preflight_popup.quizaccess-examguardian-preflight-modal-wide,
+    .moodle-dialogue-base .moodle-dialogue.mod_quiz_preflight_popup:has([data-region="eg-preflight"]) {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        width: auto;
+        max-width: 100%;
+        height: auto;
+        max-height: none;
+        margin: 0;
+    }
+
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup.quizaccess-examguardian-preflight-modal-wide
+    .moodle-dialogue-wrap.moodle-dialogue-content,
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup:has([data-region="eg-preflight"])
+    .moodle-dialogue-wrap.moodle-dialogue-content {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 100%;
+        height: 100%;
+        max-height: 100%;
+        overflow: hidden;
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup.quizaccess-examguardian-preflight-modal-wide
+    .moodle-dialogue-wrap
+    .moodle-dialogue-hd,
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup:has([data-region="eg-preflight"])
+    .moodle-dialogue-wrap
+    .moodle-dialogue-hd {
+        flex: 0 0 auto;
+    }
+
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup.quizaccess-examguardian-preflight-modal-wide
+    .moodle-dialogue-wrap
+    .moodle-dialogue-bd,
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup:has([data-region="eg-preflight"])
+    .moodle-dialogue-wrap
+    .moodle-dialogue-bd {
+        box-sizing: border-box;
+        max-width: 100%;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        padding: 0.75rem 0.75rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .moodle-dialogue-base .moodle-dialogue.mod_quiz_preflight_popup .quizaccess-examguardian-preflight-card {
+        box-sizing: border-box;
+        max-width: 100%;
+    }
+
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup
+    .moodle-dialogue-bd
+    #mod_quiz_preflight_form:has([data-region="eg-preflight"])
+    .fitem,
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup
+    .moodle-dialogue-bd
+    #mod_quiz_preflight_form:has([data-region="eg-preflight"])
+    .row {
+        margin-left: 0;
+        margin-right: 0;
+        max-width: 100%;
+    }
+
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup
+    .moodle-dialogue-bd
+    #mod_quiz_preflight_form:has([data-region="eg-preflight"])
+    .fitem > .col-md-3,
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup
+    .moodle-dialogue-bd
+    #mod_quiz_preflight_form:has([data-region="eg-preflight"])
+    .fitem > .col-md-9 {
+        padding-left: 0;
+        padding-right: 0;
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 419.98px) {
+    .quizaccess-examguardian-check-item {
+        flex-wrap: wrap;
+    }
+}
+
+@media (min-width: 768px) {
+    .moodle-dialogue-base .moodle-dialogue.mod_quiz_preflight_popup.quizaccess-examguardian-preflight-modal-wide,
+    .moodle-dialogue-base .moodle-dialogue.mod_quiz_preflight_popup:has([data-region="eg-preflight"]) {
+        position: fixed;
+        margin: 0;
+        width: calc(100vw - 2rem);
+        max-width: 960px;
+    }
+
+    .modal-dialog.quizaccess-examguardian-preflight-modal-wide {
+        width: calc(100vw - 2rem);
+        max-width: 960px;
+    }
+
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup.quizaccess-examguardian-preflight-modal-wide
+    .moodle-dialogue-wrap
+    .moodle-dialogue-bd,
+    .moodle-dialogue-base
+    .moodle-dialogue.mod_quiz_preflight_popup:has([data-region="eg-preflight"])
+    .moodle-dialogue-wrap
+    .moodle-dialogue-bd {
+        max-height: calc(100dvh - 7rem);
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
+}
+
+.quizaccess-examguardian-preflight-card {
+    width: 100%;
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: var(--bs-border-radius, 0.5rem);
+    background-color: var(--bs-body-bg, #fff);
+}
+
+.quizaccess-examguardian-preflight-header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.quizaccess-examguardian-preflight-header .quizaccess-examguardian-brand-icon {
+    width: 2.3rem;
+    height: 2.3rem;
+}
+
+.quizaccess-examguardian-commitment-box {
+    padding: 0.95rem 1.15rem;
+    font-size: 0.98rem;
+    line-height: 1.5;
+    color: var(--bs-body-color, #212529);
+    background-color: rgba(15, 108, 191, 0.08);
+    border: 1px solid rgba(15, 108, 191, 0.28);
+    border-left: 4px solid var(--bs-primary, #0f6cbf);
+    border-radius: var(--bs-border-radius, 0.5rem);
+}
+
+.quizaccess-examguardian-intro-paragraph {
+    margin-bottom: 0.45rem;
+}
+
+.quizaccess-examguardian-intro-paragraph:last-child {
+    margin-bottom: 0;
+}
+
+.quizaccess-examguardian-btn-needs-ack {
+    opacity: 0.65;
+    cursor: pointer;
+}
+
+@keyframes eg-ack-blink {
+    0%,
+    100% {
+        background-color: transparent;
+        box-shadow: 0 0 0 0 rgba(217, 119, 6, 0);
+    }
+
+    16%,
+    50%,
+    84% {
+        background-color: rgba(217, 119, 6, 0.22);
+        box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.55);
+    }
+
+    33%,
+    67% {
+        background-color: transparent;
+        box-shadow: 0 0 0 0 rgba(217, 119, 6, 0);
+    }
+}
+
+.quizaccess-examguardian-ack-blink {
+    border-radius: var(--bs-border-radius-sm, 0.375rem);
+    animation: eg-ack-blink 1.4s ease-in-out 1;
+}
+
+@keyframes eg-check-blink {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 rgba(220, 53, 69, 0);
+    }
+
+    16%,
+    50%,
+    84% {
+        background-color: rgba(220, 53, 69, 0.24);
+        box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.55);
+    }
+
+    33%,
+    67% {
+        box-shadow: 0 0 0 0 rgba(220, 53, 69, 0);
+    }
+}
+
+.quizaccess-examguardian-check-blink {
+    animation: eg-check-blink 1.4s ease-in-out 1;
+}
+
+.quizaccess-examguardian-preflight-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+    align-items: start;
+}
+
+@media (min-width: 768px) {
+    .quizaccess-examguardian-preflight-grid {
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    }
+}
+
+.quizaccess-examguardian-limit-alert {
+    padding: 0.65rem 0.85rem;
+    background-color: rgba(217, 119, 6, 0.08);
+    color: var(--bs-body-color, #212529);
+    border: 1px solid rgba(217, 119, 6, 0.45);
+    border-left: 3px solid #b45309;
+    border-radius: var(--bs-border-radius, 0.5rem);
+}
+
+.quizaccess-examguardian-check-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: var(--bs-border-radius-sm, 0.375rem);
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    background-color: var(--bs-tertiary-bg, #f8f9fa);
+}
+
+.quizaccess-examguardian-check-main {
+    min-width: 0;
+}
+
+.quizaccess-examguardian-check-help {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    text-decoration: none;
+    flex-shrink: 0;
+}
+
+.quizaccess-examguardian-check-help:focus-visible {
+    outline: 3px solid var(--bs-focus-ring-color, #0f6cbf);
+    outline-offset: 2px;
+}
+
+.quizaccess-examguardian-check-help .icon {
+    margin: 0;
+}
+
+.quizaccess-examguardian-check-item.is-passed {
+    border-color: var(--bs-success, #198754);
+    background-color: rgba(25, 135, 84, 0.08);
+}
+
+.quizaccess-examguardian-check-item.is-failed {
+    border-color: var(--bs-danger, #dc3545);
+    background-color: rgba(220, 53, 69, 0.08);
+}
+
+.quizaccess-examguardian-check-icon {
+    font-weight: 700;
+    font-size: 1rem;
+    min-width: 1.25rem;
+    text-align: center;
+}
+
+/* --- Text selection deterrent on question stems & review feedback (preserving answer inputs and drag-and-drop) --- */
+body.quizaccess-examguardian-noselect .que:not(.ddwtos):not(.ddimageortext):not(.ddmarker):not(.ordering) .qtext,
+body.quizaccess-examguardian-noselect .que:not(.ddwtos):not(.ddimageortext):not(.ddmarker):not(.ordering) .prompt,
+body.quizaccess-examguardian-noselect .que:not(.ddwtos):not(.ddimageortext):not(.ddmarker):not(.ordering) .ablock label,
+body.quizaccess-examguardian-noselect .que .outcome,
+body.quizaccess-examguardian-noselect .que .feedback,
+body.quizaccess-examguardian-noselect .que .generalfeedback,
+body.quizaccess-examguardian-noselect .que .specificfeedback,
+body.quizaccess-examguardian-noselect .que .rightanswer,
+body.quizaccess-examguardian-noselect .que .history,
+body.quizaccess-examguardian-noselect.path-mod-quiz.pagelayout-incourse .que .content {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+body.quizaccess-examguardian-noselect input,
+body.quizaccess-examguardian-noselect textarea,
+body.quizaccess-examguardian-noselect select,
+body.quizaccess-examguardian-noselect [contenteditable="true"],
+body.quizaccess-examguardian-noselect .tox-tinymce,
+body.quizaccess-examguardian-noselect .editor_atto_content,
+body.quizaccess-examguardian-noselect .que.ddwtos,
+body.quizaccess-examguardian-noselect .que.ddimageortext,
+body.quizaccess-examguardian-noselect .que.ddmarker,
+body.quizaccess-examguardian-noselect .que.ordering,
+body.quizaccess-examguardian-noselect .draghome,
+body.quizaccess-examguardian-noselect .drag,
+body.quizaccess-examguardian-noselect .drop,
+body.quizaccess-examguardian-noselect .place,
+body.quizaccess-examguardian-noselect .sortableitem,
+body.quizaccess-examguardian-noselect .sortablelist {
+    user-select: auto;
+    -webkit-user-select: auto;
+    -webkit-touch-callout: default;
+}
+
+/* --- Active attempt overlays (blurred dark modals + scroll lock + visual-viewport containment) --- */
+html.quizaccess-examguardian-overlay-open,
+body.quizaccess-examguardian-overlay-open {
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+.quizaccess-examguardian-content-blurred {
+    overflow-x: clip;
+    clip-path: inset(0);
+    /* stylelint-disable-next-line declaration-no-important */
+    filter: blur(10px) !important;
+    /* stylelint-disable-next-line declaration-no-important */
+    user-select: none !important;
+    /* stylelint-disable-next-line declaration-no-important */
+    pointer-events: none !important;
+}
+
+@keyframes eg-overlay-fade {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes eg-modal-bounce {
+    0% {
+        opacity: 0;
+        transform: scale(0.86) translateY(8px);
+    }
+
+    60% {
+        opacity: 1;
+        transform: scale(1.03) translateY(-2px);
+    }
+
+    82% {
+        transform: scale(0.99) translateY(0);
+    }
+
+    100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+.quizaccess-examguardian-overlay {
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    padding: 1rem;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background-color: rgba(0, 0, 0, 0.55);
+    animation: eg-overlay-fade 0.18s ease-out;
+}
+
+.quizaccess-examguardian-overlay-blur {
+    background-color: rgba(0, 0, 0, 0.68);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.quizaccess-examguardian-dialog {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 540px;
+    max-height: 100%;
+    margin: auto;
+    background-color: var(--bs-body-bg, #fff);
+    color: var(--bs-body-color, #212529);
+    border-radius: var(--bs-border-radius-lg, 0.65rem);
+    box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+    animation: eg-modal-bounce 0.35s ease-out;
+}
+
+.quizaccess-examguardian-dialog:focus {
+    outline: 3px solid var(--bs-focus-ring-color, #0f6cbf);
+    outline-offset: 2px;
+}
+
+.quizaccess-examguardian-dialog-minor {
+    max-width: 440px;
+}
+
+.quizaccess-examguardian-dialog-header {
+    flex-shrink: 0;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.quizaccess-examguardian-dialog-header-main {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+}
+
+.quizaccess-examguardian-dialog-subtitle {
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.quizaccess-examguardian-event-title {
+    font-size: 23px;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.quizaccess-examguardian-focus-return {
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    z-index: 10040;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    padding: 1rem;
+    overflow-x: hidden;
+    pointer-events: none;
+    background-color: rgba(0, 0, 0, 0.45);
+}
+
+.quizaccess-examguardian-focus-return-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.5rem 2.25rem;
+    background-color: var(--bs-body-bg, #fff);
+    color: var(--bs-body-color, #212529);
+    --eg-icon-bg: var(--bs-body-bg, #fff);
+    border-radius: var(--bs-border-radius-lg, 0.75rem);
+    box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.35);
+    text-align: center;
+    animation: eg-modal-bounce 0.35s ease-out;
+}
+
+.quizaccess-examguardian-focus-return-card .quizaccess-examguardian-brand-icon {
+    width: 3.5rem;
+    height: 3.5rem;
+}
+
+.quizaccess-examguardian-focus-return-text {
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.quizaccess-examguardian-tracking-note {
+    padding: 0.5rem 0.7rem;
+    border-radius: var(--bs-border-radius-sm, 0.375rem);
+    background-color: var(--bs-tertiary-bg, #f8f9fa);
+}
+
+.quizaccess-examguardian-dialog-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 1.15rem 1.25rem;
+}
+
+.quizaccess-examguardian-dialog-footer {
+    flex-shrink: 0;
+    padding: 0.9rem 1.25rem;
+    border-top: 1px solid var(--bs-border-color, #dee2e6);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.quizaccess-examguardian-justification-box {
+    margin-top: 0.85rem;
+    padding: 0.75rem;
+    border-radius: var(--bs-border-radius, 0.5rem);
+    background-color: var(--bs-tertiary-bg, #f8f9fa);
+    border: 1px solid var(--bs-border-color, #dee2e6);
+}
+
+@media (max-width: 575.98px) {
+    .quizaccess-examguardian-overlay {
+        padding: 0.75rem;
+    }
+
+    .quizaccess-examguardian-dialog-header,
+    .quizaccess-examguardian-dialog-body,
+    .quizaccess-examguardian-dialog-footer {
+        padding: 0.85rem 1rem;
+    }
+
+    .quizaccess-examguardian-event-title {
+        font-size: 1.15rem;
+    }
+}
+
+/* --- Teacher report dashboard --- */
+.quizaccess-examguardian-report-heading .quizaccess-examguardian-brand-icon {
+    width: 2.3rem;
+    height: 2.3rem;
+    margin-left: 0.5rem;
+    flex-shrink: 0;
+}
+
+.quizaccess-examguardian-detail-row > td {
+    background-color: var(--bs-tertiary-bg, #f8f9fa);
+    padding: 1rem 1.25rem;
+}
+
+.quizaccess-examguardian-detail-table {
+    background-color: var(--bs-body-bg, #fff);
+}
+
+.quizaccess-examguardian-summary-row {
+    cursor: pointer;
+}
+
+.quizaccess-examguardian-expand-btn {
+    min-width: 2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.quizaccess-examguardian-chevron {
+    display: inline-block;
+    transition: transform 0.2s ease;
+}
+
+.quizaccess-examguardian-expand-btn[aria-expanded="true"] .quizaccess-examguardian-chevron {
+    transform: rotate(90deg);
+}
+
+.quizaccess-examguardian-sort-link {
+    text-decoration: none;
+    color: inherit;
+    font-weight: 600;
+}
+
+.quizaccess-examguardian-sort-link:hover {
+    text-decoration: underline;
+}
+
+/* --- Anti-print protection during supervised attempts (localised text injected by hook_callbacks.php) --- */
+.quizaccess-examguardian-print-notice {
+    padding: 2rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    text-align: center;
+    color: #000;
+}
+
+@media print {
+    body.quizaccess-examguardian-noprint #page,
+    body.quizaccess-examguardian-noprint #page-wrapper > :not(.quizaccess-examguardian-print-notice) {
+        /* stylelint-disable-next-line declaration-no-important */
+        display: none !important;
+        /* stylelint-disable-next-line declaration-no-important */
+        visibility: hidden !important;
+    }
+
+    body.quizaccess-examguardian-noprint .quizaccess-examguardian-print-notice {
+        /* stylelint-disable-next-line declaration-no-important */
+        display: block !important;
+    }
+}
+
+/* --- Reduced motion accessibility --- */
+@media (prefers-reduced-motion: reduce) {
+    .quizaccess-examguardian-mode-card,
+    .quizaccess-examguardian-chevron {
+        transition: none;
+    }
+
+    .quizaccess-examguardian-overlay,
+    .quizaccess-examguardian-dialog,
+    .quizaccess-examguardian-focus-return-card {
+        animation: none;
+    }
+
+    .quizaccess-examguardian-ack-blink,
+    .quizaccess-examguardian-note-blink {
+        animation: none;
+        background-color: rgba(217, 119, 6, 0.22);
+        box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.55);
+    }
+
+    .quizaccess-examguardian-check-blink {
+        animation: none;
+        background-color: rgba(220, 53, 69, 0.24);
+        box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.55);
+    }
+}

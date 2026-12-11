@@ -1,0 +1,26 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    @template quizaccess_examguardian/focus_return_banner
+
+    Transient centred prompt shown over the blurred exam page during the focus-loss grace window.
+
+    Example context (json):
+    {
+        "prompt": "Come back!"
+    }
+}}
+<div class="quizaccess-examguardian-focus-return"
+     role="status"
+     aria-live="polite"
+     data-region="eg-focus-return">
+    <div class="quizaccess-examguardian-focus-return-card">
+        {{> quizaccess_examguardian/icon_guardian}}
+        <p class="quizaccess-examguardian-focus-return-text mb-0">{{prompt}}</p>
+    </div>
+</div>
