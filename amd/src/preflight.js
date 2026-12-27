@@ -354,7 +354,7 @@ export const init = async() => {
     const focusRow = root.querySelector('[data-check="focus"]');
     const agentsRow = root.querySelector('[data-check="agents"]');
 
-    let labels = {ok: 'Ready', failed: 'Inactive', pending: '...'};
+    let labels = {ok: '', failed: '', pending: ''};
     try {
         const fetched = await Str.get_strings([
             {key: 'preflight_status_ok', component: 'quizaccess_examguardian'},
@@ -363,7 +363,7 @@ export const init = async() => {
         ]);
         labels = {ok: fetched[0], failed: fetched[1], pending: fetched[2]};
     } catch (e) {
-        // Keep minimal fallback labels.
+        // Ignore string loading failure.
     }
 
     let windowFocused = document.hasFocus();

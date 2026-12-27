@@ -308,12 +308,7 @@ const isScreenshotShortcut = (e) => {
 const initReviewProtection = async(pageContainer, config) => {
     exitFullscreenSafely();
 
-    let labels = {
-        header: 'Hold on...',
-        title: 'Action restricted',
-        message: 'You cannot copy this information.',
-        ok: 'Understood',
-    };
+    let labels = {header: '', title: '', message: '', ok: ''};
     try {
         const fetched = await Str.get_strings([
             {key: 'modal_header_common', component: 'quizaccess_examguardian'},
@@ -323,7 +318,7 @@ const initReviewProtection = async(pageContainer, config) => {
         ]);
         labels = {header: fetched[0], title: fetched[1], message: fetched[2], ok: fetched[3]};
     } catch (e) {
-        // Keep fallback labels.
+        return;
     }
 
     let overlayOpen = false;
@@ -1417,7 +1412,7 @@ export const init = async(configElementId) => {
         },
     });
 
-    const consoleTitle = (config.messages && config.messages.consoleTitle) || 'Exam Supervision Notice';
+    const consoleTitle = (config.messages && config.messages.consoleTitle) || '';
     if (config.detectdevtools && config.messages && config.messages.console) {
         printConsoleMessage(consoleTitle, config.messages.console);
     }

@@ -358,7 +358,7 @@ export const createOverlayController = ({pageContainer, config, state, strMap, o
         const token = ++focusReturnToken;
         try {
             const node = await renderTemplateNode('quizaccess_examguardian/focus_return_banner', {
-                prompt: strMap.focus_return_prompt || 'Come back!',
+                prompt: strMap.focus_return_prompt || '',
             });
             if (!node || token !== focusReturnToken || state.overlayOpen || state.finished) {
                 return;
