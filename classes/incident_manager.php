@@ -602,13 +602,24 @@ class incident_manager {
             }
         }
 
-        $clean = trim(clean_param($justification, PARAM_TEXT));
-        $clean = core_text::substr($clean, 0, self::MAX_JUSTIFICATION_LENGTH);
-
-        $log->justification = $clean === '' ? null : $clean;
+        $log->justification = self::normalise_justification($justification);
         $DB->update_record(settings_manager::TABLE_LOG, $log);
 
         return $log;
+    }
+
+    /**
+     * Prepare a justification for storage as plain text.
+     *
+     * Characters such as "<" are kept as typed, so the text has to be escaped wherever it is shown.
+     *
+     * @param string $justification Text as typed by the student or read from a backup.
+     * @return string|null Text of at most MAX_JUSTIFICATION_LENGTH characters, or null if it is empty.
+     */
+    public static function normalise_justification(string $justification): ?string {
+        $clean = core_text::substr(trim(fix_utf8($justification)), 0, self::MAX_JUSTIFICATION_LENGTH);
+
+        return $clean === '' ? null : $clean;
     }
 
     /**

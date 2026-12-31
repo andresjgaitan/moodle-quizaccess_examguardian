@@ -185,9 +185,9 @@ class restore_quizaccess_examguardian_subplugin extends restore_mod_quiz_access_
         $record->severity = \quizaccess_examguardian\incident_manager::get_event_severity($eventtype);
         $record->status = $status;
         $record->duration = $duration;
-        $record->justification = isset($data->justification) && $data->justification !== ''
-            ? \core_text::substr(clean_param((string) $data->justification, PARAM_TEXT), 0, 300)
-            : null;
+        $record->justification = \quizaccess_examguardian\incident_manager::normalise_justification(
+            (string) ($data->justification ?? '')
+        );
         $record->cancelledby = $cancelledby;
         $record->timecancelled = !empty($data->timecancelled) ? $this->apply_date_offset($data->timecancelled) : 0;
         $record->timecreated = !empty($data->timecreated) ? $this->apply_date_offset($data->timecreated) : time();

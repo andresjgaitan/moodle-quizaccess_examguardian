@@ -41,7 +41,7 @@ class submit_justification extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'logid' => new external_value(PARAM_INT, 'Incident log ID'),
-            'justification' => new external_value(PARAM_TEXT, 'Brief student justification (max 300 chars)'),
+            'justification' => new external_value(PARAM_RAW, 'Brief student justification as plain text (max 300 chars)'),
         ]);
     }
 
