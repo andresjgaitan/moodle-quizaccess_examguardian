@@ -819,4 +819,34 @@ final class incident_manager_test extends advanced_testcase {
         $this->assertStringContainsString('quizaccess-examguardian-print-notice', $html);
         $this->assertStringContainsString(get_string('print_disabled_notice', 'quizaccess_examguardian'), $html);
     }
+
+    /**
+     * Test that minor events cannot use up the event cap and so prevent major incidents from being counted.
+     */
+    public function test_minor_events_do_not_exhaust_cap_for_major_incidents(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $fx = $this->create_attempt_fixture(['examguardian_initialgrace' => 0]);
+        $settings = settings_manager::get_effective_settings((int) $fx['quiz']->id);
+        $now = 1700000100;
+
+        for ($i = 0; $i < incident_manager::MAX_EVENTS_PER_ATTEMPT + 5; $i++) {
+            incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-cap', 'right_click', 0, $now);
+            $now += 3;
+        }
+        $this->assertEquals(
+            incident_manager::MAX_EVENTS_PER_ATTEMPT,
+            $DB->count_records(settings_manager::TABLE_LOG, ['eventtype' => 'right_click'])
+        );
+
+        $first = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-cap', 'focus_loss', 5, $now);
+        $this->assertGreaterThan(0, $first['logid']);
+        $this->assertEquals(1, $first['activecount']);
+        $this->assertFalse($first['finished']);
+
+        $second = incident_manager::sync_attempt($fx['attemptobj'], $settings, 'tab-cap', 'focus_loss', 5, $now + 3);
+        $this->assertEquals(2, $second['activecount']);
+        $this->assertTrue($second['finished']);
+    }
 }
