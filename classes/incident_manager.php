@@ -538,7 +538,15 @@ class incident_manager {
             $message->subject = $stringman->get_string('notification_limit_subject', 'quizaccess_examguardian', $a, $lang);
             $message->fullmessage = $stringman->get_string('notification_limit_body', 'quizaccess_examguardian', $a, $lang);
             $message->fullmessageformat = FORMAT_PLAIN;
-            $message->fullmessagehtml = text_to_html($message->fullmessage, false, false, true);
+            // Names are plain text and have to be escaped for the HTML version.
+            $ahtml = clone $a;
+            $ahtml->studentname = s($studentname);
+            $message->fullmessagehtml = text_to_html(
+                $stringman->get_string('notification_limit_body', 'quizaccess_examguardian', $ahtml, $lang),
+                false,
+                false,
+                true
+            );
             $message->smallmessage = $stringman->get_string('notification_limit_small', 'quizaccess_examguardian', $a, $lang);
             $message->notification = 1;
             $message->contexturl = $reporturl;
