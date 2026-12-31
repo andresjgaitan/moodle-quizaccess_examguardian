@@ -292,7 +292,7 @@ final class external_test extends advanced_testcase {
      * and justification immutability / anti-IDOR / anti-oracle rules (SEC-08).
      */
     public function test_finish_attempt_security_and_justification_immutability(): void {
-        global $DB;
+        global $DB, $PAGE;
 
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -350,7 +350,24 @@ final class external_test extends advanced_testcase {
         // Justification single-write immutability (SEC-08).
         $sync = sync::execute((int) $att1->id, 'tab-j1', 'focus_loss', 6);
         $logid = (int) $sync['logid'];
-        submit_justification::execute($logid, 'First explanation');
+        $explanation = 'Screen dark for <5 s, p<0.05 & <b>no</b> sound';
+        submit_justification::execute($logid, $explanation);
+        $this->assertSame($explanation, $DB->get_field(settings_manager::TABLE_LOG, 'justification', ['id' => $logid]));
+
+        // The text is kept as typed and escaped in the report.
+        $renderer = $PAGE->get_renderer('core');
+        $report = new output\report_page(
+            (int) $quiz->cmid,
+            (int) $quiz->id,
+            settings_manager::get_effective_settings((int) $quiz->id),
+            true
+        );
+        $html = $renderer->render_from_template(
+            'quizaccess_examguardian/report_dashboard',
+            $report->export_for_template($renderer)
+        );
+        $this->assertStringContainsString(s($explanation), $html);
+        $this->assertStringNotContainsString('<b>no</b>', $html);
 
         $editblocked = false;
         try {
