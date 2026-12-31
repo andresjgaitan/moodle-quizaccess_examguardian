@@ -706,6 +706,41 @@ final class incident_manager_test extends advanced_testcase {
     }
 
     /**
+     * Test that with separate groups only teachers with access to all groups hear about a student without a group.
+     */
+    public function test_notification_for_student_without_group_respects_separate_groups(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $fx = $this->create_attempt_fixture([
+            'examguardian_initialgrace' => 0,
+            'examguardian_maxwarnings' => 1,
+            'examguardian_autoclose' => 0,
+        ]);
+        $courseid = (int) $fx['quiz']->course;
+        $tutor = $this->getDataGenerator()->create_and_enrol((object) ['id' => $courseid], 'teacher');
+        $group = $this->getDataGenerator()->create_group(['courseid' => $courseid]);
+        groups_add_member($group->id, $tutor->id);
+
+        // Without separate groups both are told, with separate groups only the editing teacher.
+        $expected = [
+            NOGROUPS => [(int) $fx['teacher']->id, (int) $tutor->id],
+            SEPARATEGROUPS => [(int) $fx['teacher']->id],
+        ];
+        foreach ($expected as $groupmode => $recipients) {
+            $DB->set_field('course_modules', 'groupmode', $groupmode, ['id' => $fx['attemptobj']->get_cmid()]);
+            rebuild_course_cache($courseid, true);
+            $attemptobj = quiz_attempt::create($fx['attemptobj']->get_attemptid());
+
+            $sink = $this->redirectMessages();
+            incident_manager::notify_teachers_limit_reached($attemptobj, 1, 1, false);
+            $actual = array_map(static fn($message) => (int) $message->useridto, $sink->get_messages());
+            $sink->close();
+            $this->assertEqualsCanonicalizing($recipients, $actual);
+        }
+    }
+
+    /**
      * Test course_reset_ended observer cleans up incident logs/states when reset_quiz_attempts is enabled
      * while preserving per-quiz ExamGuardian configuration (GDPR-05).
      */
