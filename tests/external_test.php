@@ -347,6 +347,16 @@ final class external_test extends advanced_testcase {
         }
         $this->assertTrue($blocked, 'finish_attempt must be rejected when logincidents is enabled.');
 
+        // Heartbeat gaps are recorded by the server only.
+        $forgedblocked = false;
+        try {
+            sync::execute((int) $att1->id, 'tab-j1', 'heartbeat_lost');
+        } catch (moodle_exception $e) {
+            $forgedblocked = ($e->errorcode === 'invalidparameter');
+        }
+        $this->assertTrue($forgedblocked, 'heartbeat_lost must not be accepted from the browser.');
+        $this->assertEquals(0, $DB->count_records(settings_manager::TABLE_LOG, ['attemptid' => $att1->id]));
+
         // Justification single-write immutability (SEC-08).
         $sync = sync::execute((int) $att1->id, 'tab-j1', 'focus_loss', 6);
         $logid = (int) $sync['logid'];
