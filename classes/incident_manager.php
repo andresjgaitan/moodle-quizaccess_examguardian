@@ -71,7 +71,7 @@ class incident_manager {
     /** @var int Server-side debounce window in seconds for duplicate rapid events of same type. */
     public const DEBOUNCE_SECONDS = 2;
 
-    /** @var int Hard cap of logged events per attempt to mitigate AJAX flooding/DoS. */
+    /** @var int Hard cap of logged events per attempt and severity to mitigate AJAX flooding/DoS. */
     public const MAX_EVENTS_PER_ATTEMPT = 200;
 
     /** @var int Maximum character length of student justification text. */
@@ -1411,7 +1411,7 @@ class incident_manager {
     }
 
     /**
-     * Insert an incident log record only if the attempt is below MAX_EVENTS_PER_ATTEMPT.
+     * Insert an incident log record only if the attempt is below MAX_EVENTS_PER_ATTEMPT for this severity.
      *
      * @param int $quizid Quiz instance ID.
      * @param int $attemptid Quiz attempt ID.
@@ -1421,7 +1421,7 @@ class incident_manager {
      * @param string $status Event status constant.
      * @param int|null $duration Optional duration in seconds.
      * @param int $now Event creation Unix timestamp.
-     * @return int Inserted log ID, or 0 if the per-attempt cap was reached.
+     * @return int Inserted log ID, or 0 if the cap for this severity was reached.
      * @throws \dml_exception If database count or insert fails.
      */
     private static function insert_log_if_under_cap(
@@ -1436,7 +1436,11 @@ class incident_manager {
     ): int {
         global $DB;
 
-        $existingcount = $DB->count_records(settings_manager::TABLE_LOG, ['attemptid' => $attemptid]);
+        // Each severity has its own cap, so that harmless events cannot use up the room for countable ones.
+        $existingcount = $DB->count_records(settings_manager::TABLE_LOG, [
+            'attemptid' => $attemptid,
+            'severity' => $severity,
+        ]);
         if ($existingcount >= self::MAX_EVENTS_PER_ATTEMPT) {
             return 0;
         }
