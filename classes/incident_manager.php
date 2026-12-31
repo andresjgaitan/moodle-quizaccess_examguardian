@@ -1183,7 +1183,8 @@ class incident_manager {
      *
      * Strictly filters to actively enrolled course users with receivenotifications (never inherited site/category
      * managers), restricts to teachers sharing the student's group(s) when the student belongs to any group,
-     * and excludes site administrators and the student themselves.
+     * and excludes site administrators and the student themselves. With separate groups, an attempt of a student
+     * without a group is only reported to teachers with moodle/site:accessallgroups.
      *
      * @param quiz_attempt $attemptobj Quiz attempt object.
      * @return array<int, stdClass> Deduplicated map of user ID => user record.
@@ -1230,9 +1231,17 @@ class incident_manager {
             }
         }
 
+        $separategroups = groups_get_activity_groupmode($cm) == SEPARATEGROUPS;
         $filtered = [];
         foreach ($rawrecipients as $rid => $recipient) {
             if ($rid === $userid || is_siteadmin($recipient)) {
+                continue;
+            }
+            // A student without a group is visible only to people who may see all groups.
+            if (
+                empty($studentgroups) && $separategroups &&
+                !has_capability('moodle/site:accessallgroups', $context, $rid)
+            ) {
                 continue;
             }
             $filtered[$rid] = $recipient;
