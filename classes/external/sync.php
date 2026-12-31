@@ -128,6 +128,10 @@ class sync extends external_api {
         }
 
         $cleanevent = $params['eventtype'] !== '' ? $params['eventtype'] : null;
+        // Heartbeat gaps are measured on the server and never reported by the browser.
+        if ($cleanevent === 'heartbeat_lost') {
+            throw new moodle_exception('invalidparameter', 'debug');
+        }
         $cleanduration = $params['duration'] > 0 ? $params['duration'] : null;
 
         return incident_manager::sync_attempt(
