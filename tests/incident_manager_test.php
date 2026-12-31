@@ -139,6 +139,42 @@ final class incident_manager_test extends advanced_testcase {
     }
 
     /**
+     * Test that a quiz created without the form fields gets the site defaults, and that an update changes nothing.
+     */
+    public function test_site_default_applies_to_quiz_created_without_fields(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $quizgen = $this->getDataGenerator()->get_plugin_generator('mod_quiz');
+
+        // Supervision is off by default: nothing is stored.
+        set_config('default_enabled', 0, 'quizaccess_examguardian');
+        $before = $quizgen->create_instance(['course' => $course->id]);
+        $this->assertNull(settings_manager::get_quiz_settings((int) $before->id));
+
+        // Supervision is on by default: a new quiz is supervised with the defaults of the site.
+        set_config('default_enabled', 1, 'quizaccess_examguardian');
+        set_config('default_maxwarnings', 7, 'quizaccess_examguardian');
+        $quiz = $quizgen->create_instance(['course' => $course->id]);
+        $settings = settings_manager::get_quiz_settings((int) $quiz->id);
+        $this->assertNotNull($settings);
+        $this->assertEquals(1, $settings->enabled);
+        $this->assertEquals(7, $settings->maxwarnings);
+
+        // Saving an older quiz without the fields does not switch supervision on.
+        $record = $DB->get_record('quiz', ['id' => $before->id], 'id, name', MUST_EXIST);
+        settings_manager::save_quiz_settings($record);
+        $this->assertNull(settings_manager::get_quiz_settings((int) $before->id));
+
+        // Nor does it change what somebody with the capability has stored.
+        $DB->set_field(settings_manager::TABLE_SETTINGS, 'enabled', 0, ['quizid' => $quiz->id]);
+        settings_manager::save_quiz_settings((object) ['id' => $quiz->id, 'name' => 'Renamed']);
+        $this->assertEquals(0, settings_manager::get_quiz_settings((int) $quiz->id)->enabled);
+    }
+
+    /**
      * Test that when logincidents = 0, ZERO rows are written to ExamGuardian att/log tables.
      */
     public function test_logging_disabled_writes_zero_rows(): void {
