@@ -365,6 +365,28 @@ final class incident_manager_test extends advanced_testcase {
     }
 
     /**
+     * Test that the name of the student is escaped in the HTML version of the notification.
+     */
+    public function test_notification_escapes_student_name(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $fx = $this->create_attempt_fixture();
+        $DB->set_field('user', 'firstname', '<b>Ann</b>', ['id' => $fx['student']->id]);
+
+        $sink = $this->redirectMessages();
+        incident_manager::notify_teachers_limit_reached($fx['attemptobj'], 2, 2, false);
+        $messages = $sink->get_messages();
+        $sink->close();
+
+        $this->assertCount(1, $messages);
+        $message = reset($messages);
+        $this->assertStringContainsString('<b>Ann</b>', $message->fullmessage);
+        $this->assertStringNotContainsString('<b>Ann</b>', $message->fullmessagehtml);
+        $this->assertStringContainsString('&lt;b&gt;Ann&lt;/b&gt;', $message->fullmessagehtml);
+    }
+
+    /**
      * Test resuming an attempt in a newly opened tab (isinit = true) produces ZERO false positives,
      * while a displaced tab that is still open and sends a heartbeat (isinit = false) IS caught as duplicate_session.
      */
