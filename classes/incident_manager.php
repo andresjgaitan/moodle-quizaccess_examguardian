@@ -810,6 +810,7 @@ class incident_manager {
      * @param string $sort Sort key ('violations' or 'name').
      * @param string $dir Sort direction ('ASC' or 'DESC').
      * @param int[]|null $allowedgroupids Optional permitted group IDs (null = all, [] = none).
+     * @param int[]|null $attemptids Optional attempt IDs to load (null = all attempts of the quiz).
      * @return array<int, array<string, mixed>> Grouped and sorted report rows.
      * @throws \dml_exception If database query fails.
      */
@@ -818,29 +819,25 @@ class incident_manager {
         stdClass $settings,
         string $sort = 'violations',
         string $dir = 'DESC',
-        ?array $allowedgroupids = null
+        ?array $allowedgroupids = null,
+        ?array $attemptids = null
     ): array {
         global $DB;
 
         $sort = in_array($sort, ['violations', 'name'], true) ? $sort : 'violations';
         $dir = strtoupper($dir) === 'ASC' ? 'ASC' : 'DESC';
 
-        if ($allowedgroupids !== null && empty($allowedgroupids)) {
+        if ($allowedgroupids === [] || $attemptids === []) {
             return [];
         }
 
-        $params = ['quizid' => $quizid];
-        $groupsql = '';
-        if ($allowedgroupids !== null) {
-            $groupids = array_values(array_unique(array_map('intval', $allowedgroupids)));
-            [$insql, $inparams] = $DB->get_in_or_equal($groupids, SQL_PARAMS_NAMED, 'gid');
-            $groupsql = " AND EXISTS (
-                              SELECT 1
-                                FROM {groups_members} gm
-                               WHERE gm.userid = l.userid
-                                 AND gm.groupid {$insql}
-                          )";
-            $params = array_merge($params, $inparams);
+        [$groupsql, $params] = self::get_report_group_filter($allowedgroupids);
+        $params['quizid'] = $quizid;
+        $attemptsql = '';
+        if ($attemptids !== null) {
+            [$insql, $inparams] = $DB->get_in_or_equal($attemptids, SQL_PARAMS_NAMED, 'attid');
+            $attemptsql = " AND l.attemptid {$insql}";
+            $params += $inparams;
         }
 
         $userfieldsapi = \core_user\fields::for_name();
@@ -869,7 +866,7 @@ class incident_manager {
              LEFT JOIN {quiz_attempts} qa ON qa.id = l.attemptid
              LEFT JOIN {" . settings_manager::TABLE_STATE . "} st ON st.attemptid = l.attemptid
              LEFT JOIN {user} tu ON tu.id = l.cancelledby AND l.cancelledby > 0
-                 WHERE l.quizid = :quizid{$groupsql}
+                 WHERE l.quizid = :quizid{$groupsql}{$attemptsql}
               ORDER BY l.timecreated ASC, l.id ASC";
 
         $records = $DB->get_records_sql($sql, $params);
@@ -881,6 +878,104 @@ class incident_manager {
         $rows = self::apply_report_indicators($grouped, (int) $settings->maxwarnings);
 
         return self::sort_report_rows($rows, $sort, $dir);
+    }
+
+    /**
+     * Load one page of the teacher report together with the totals of all attempts.
+     *
+     * The attempts are counted and sorted without their incidents, which are only loaded for the requested page.
+     *
+     * @param int $quizid Quiz instance ID.
+     * @param stdClass $settings Effective quiz settings.
+     * @param string $sort Sort key ('violations' or 'name').
+     * @param string $dir Sort direction ('ASC' or 'DESC').
+     * @param int[]|null $allowedgroupids Optional permitted group IDs (null = all, [] = none).
+     * @param int $page Page number starting at 0; the last page is used if it is too high.
+     * @param int $perpage Attempts per page.
+     * @return array<string, mixed> Keys rows, page, attemptscount and totalincidents.
+     * @throws \dml_exception If a database query fails.
+     */
+    public static function get_quiz_report_page(
+        int $quizid,
+        stdClass $settings,
+        string $sort,
+        string $dir,
+        ?array $allowedgroupids,
+        int $page,
+        int $perpage
+    ): array {
+        global $DB;
+
+        $summary = [];
+        if ($allowedgroupids !== []) {
+            [$groupsql, $params] = self::get_report_group_filter($allowedgroupids);
+            $params['quizid'] = $quizid;
+            $params['activestatus'] = self::STATUS_ACTIVE;
+            $namesql = \core_user\fields::for_name()->get_sql('u', false, 'student_', '', false)->selects;
+            $sql = "SELECT s.attemptid, s.activecount, s.totalincidents, s.lastincidenttime, {$namesql}
+                      FROM (
+                            SELECT l.attemptid,
+                                   l.userid,
+                                   SUM(CASE WHEN l.status = :activestatus THEN 1 ELSE 0 END) AS activecount,
+                                   COUNT(l.id) AS totalincidents,
+                                   MAX(l.timecreated) AS lastincidenttime
+                              FROM {" . settings_manager::TABLE_LOG . "} l
+                             WHERE l.quizid = :quizid{$groupsql}
+                          GROUP BY l.attemptid, l.userid
+                           ) s
+                      JOIN {user} u ON u.id = s.userid
+                  ORDER BY s.attemptid";
+            foreach ($DB->get_records_sql($sql, $params) as $rec) {
+                $summary[] = [
+                    'attemptid' => (int) $rec->attemptid,
+                    'studentnamesort' => core_text::strtolower(fullname(self::extract_prefixed_user($rec, 'student_'))),
+                    'activecount' => (int) $rec->activecount,
+                    'totalincidents' => (int) $rec->totalincidents,
+                    'lastincidenttime' => (int) $rec->lastincidenttime,
+                ];
+            }
+        }
+
+        $attemptscount = count($summary);
+        $perpage = max(1, $perpage);
+        $page = max(0, min($page, (int) ceil($attemptscount / $perpage) - 1));
+        $attemptids = array_column(
+            array_slice(self::sort_report_rows($summary, $sort, $dir), $page * $perpage, $perpage),
+            'attemptid'
+        );
+
+        return [
+            'rows' => self::get_quiz_report_rows($quizid, $settings, $sort, $dir, $allowedgroupids, $attemptids),
+            'page' => $page,
+            'attemptscount' => $attemptscount,
+            'totalincidents' => array_sum(array_column($summary, 'totalincidents')),
+        ];
+    }
+
+    /**
+     * Build the SQL condition that limits incident rows (alias l) to students of the permitted groups.
+     *
+     * @param int[]|null $allowedgroupids Permitted group IDs (null = no restriction).
+     * @return array{string, array<string, int>} SQL starting with AND, or an empty string, and its parameters.
+     * @throws \dml_exception If the condition cannot be built.
+     */
+    private static function get_report_group_filter(?array $allowedgroupids): array {
+        global $DB;
+
+        if ($allowedgroupids === null) {
+            return ['', []];
+        }
+
+        $groupids = array_values(array_unique(array_map('intval', $allowedgroupids)));
+        [$insql, $params] = $DB->get_in_or_equal($groupids, SQL_PARAMS_NAMED, 'gid');
+        $sql = " AND EXISTS (
+                     SELECT 1
+                       FROM {groups_members} gm
+                      WHERE gm.userid = l.userid
+                        AND gm.groupid {$insql}
+                 )";
+
+        return [$sql, $params];
     }
 
     /**

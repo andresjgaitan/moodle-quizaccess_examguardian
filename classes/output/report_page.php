@@ -32,6 +32,9 @@ use templatable;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class report_page implements renderable, templatable {
+    /** @var int Number of attempts shown on one page. */
+    public const ATTEMPTS_PER_PAGE = 25;
+
     /** @var int Course module ID. */
     private int $cmid;
 
@@ -62,6 +65,9 @@ class report_page implements renderable, templatable {
     /** @var int Active selected group ID (0 = all allowed). */
     private int $activegroup;
 
+    /** @var int Requested page number, starting at 0. */
+    private int $page;
+
     /**
      * Constructor.
      *
@@ -75,6 +81,7 @@ class report_page implements renderable, templatable {
      * @param bool $canpurge Whether the viewer has purgelogs capability (and accessallgroups in Separate Groups).
      * @param int[]|null $allowedgroupids Permitted group IDs (null = unrestricted, [] = none).
      * @param int $activegroup Currently selected group ID for preserving URL state.
+     * @param int $page Requested page number, starting at 0.
      */
     public function __construct(
         int $cmid,
@@ -86,7 +93,8 @@ class report_page implements renderable, templatable {
         bool $canexport = false,
         bool $canpurge = false,
         ?array $allowedgroupids = null,
-        int $activegroup = 0
+        int $activegroup = 0,
+        int $page = 0
     ) {
         $this->cmid = $cmid;
         $this->quizid = $quizid;
@@ -98,6 +106,7 @@ class report_page implements renderable, templatable {
         $this->dir = strtoupper($dir) === 'ASC' ? 'ASC' : 'DESC';
         $this->allowedgroupids = $allowedgroupids;
         $this->activegroup = $activegroup;
+        $this->page = $page;
     }
 
     /**
@@ -108,13 +117,16 @@ class report_page implements renderable, templatable {
      * @throws \dml_exception If loading incident rows fails.
      */
     public function export_for_template(renderer_base $output): stdClass {
-        $rows = incident_manager::get_quiz_report_rows(
+        $report = incident_manager::get_quiz_report_page(
             $this->quizid,
             $this->settings,
             $this->sort,
             $this->dir,
-            $this->allowedgroupids
+            $this->allowedgroupids,
+            $this->page,
+            self::ATTEMPTS_PER_PAGE
         );
+        $rows = $report['rows'];
         $hasrows = !empty($rows);
 
         $nextnamedir = ($this->sort === 'name' && $this->dir === 'ASC') ? 'DESC' : 'ASC';
@@ -140,16 +152,21 @@ class report_page implements renderable, templatable {
             array_merge($baseparams, ['download' => 'csv'])
         ))->out(false);
 
+        $pagingbar = new \paging_bar(
+            $report['attemptscount'],
+            $report['page'],
+            self::ATTEMPTS_PER_PAGE,
+            new moodle_url(
+                '/mod/quiz/accessrule/examguardian/report.php',
+                array_merge($baseparams, ['sort' => $this->sort, 'dir' => $this->dir])
+            )
+        );
+
         $maxwarnings = (int) $this->settings->maxwarnings;
         $retentiondays = isset($this->settings->retentiondays)
             ? (int) $this->settings->retentiondays
             : settings_manager::get_global_retention_days();
         $mode = settings_manager::get_mode_label((string) $this->settings->profilemode);
-
-        $totalincidents = 0;
-        foreach ($rows as $r) {
-            $totalincidents += (int) $r['totalincidents'];
-        }
 
         // Split technical honesty note into clean paragraphs for consistent rendering across form & report (QA-17).
         $modcontext = $this->cmid > 0 ? \context_module::instance($this->cmid, IGNORE_MISSING) : null;
@@ -180,8 +197,9 @@ class report_page implements renderable, templatable {
             'canpurge' => $this->canpurge,
             'hasrows' => $hasrows,
             'rows' => $rows,
-            'attemptscount' => count($rows),
-            'totalincidents' => $totalincidents,
+            'attemptscount' => $report['attemptscount'],
+            'totalincidents' => $report['totalincidents'],
+            'pagination' => $pagingbar->export_for_template($output),
             'csvurl' => $csvurl,
             'sortnameurl' => $sortnameurl,
             'sortviolationsurl' => $sortviolationsurl,
