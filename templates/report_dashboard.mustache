@@ -28,6 +28,15 @@
         "hasrows": true,
         "attemptscount": 1,
         "totalincidents": 1,
+        "pagination": {
+            "haspages": true,
+            "label": "Page",
+            "pagesize": 25,
+            "pages": [
+                {"page": 1, "active": true, "url": null},
+                {"page": 2, "active": false, "url": "https://example.edu/mod/quiz/accessrule/examguardian/report.php?id=42&page=1"}
+            ]
+        },
         "csvurl": "https://example.edu/mod/quiz/accessrule/examguardian/report.php?id=42&download=csv",
         "sortnameurl": "https://example.edu/mod/quiz/accessrule/examguardian/report.php?id=42&sort=name&dir=ASC",
         "sortviolationsurl": "https://example.edu/mod/quiz/accessrule/examguardian/report.php?id=42&sort=violations&dir=ASC",
@@ -281,6 +290,9 @@
             </tbody>
         </table>
     </div>
+    {{#pagination}}
+    {{> core/paging_bar}}
+    {{/pagination}}
     {{/hasrows}}
 
     {{^hasrows}}

@@ -35,6 +35,7 @@ $cmid = required_param('id', PARAM_INT);
 $sort = optional_param('sort', 'violations', PARAM_ALPHA);
 $dir = optional_param('dir', 'DESC', PARAM_ALPHA);
 $download = optional_param('download', '', PARAM_ALPHA);
+$page = max(0, optional_param('page', 0, PARAM_INT));
 
 $sort = in_array($sort, ['violations', 'name'], true) ? $sort : 'violations';
 $dir = strtoupper($dir) === 'ASC' ? 'ASC' : 'DESC';
@@ -104,6 +105,9 @@ $pageparams = [
 if ($activegroup > 0) {
     $pageparams['group'] = $activegroup;
 }
+if ($page > 0) {
+    $pageparams['page'] = $page;
+}
 $pageurl = new moodle_url('/mod/quiz/accessrule/examguardian/report.php', $pageparams);
 
 $PAGE->set_url($pageurl);
@@ -128,7 +132,8 @@ $report = new report_page(
     $canexport,
     $canpurge,
     $allowedgroupids,
-    $activegroup
+    $activegroup,
+    $page
 );
 
 $PAGE->requires->js_call_amd('quizaccess_examguardian/report', 'init', []);

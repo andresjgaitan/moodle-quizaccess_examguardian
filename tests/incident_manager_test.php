@@ -614,6 +614,83 @@ final class incident_manager_test extends advanced_testcase {
     }
 
     /**
+     * Test that the report shows one page of attempts with correct totals, order and group restriction.
+     */
+    public function test_report_is_split_into_pages(): void {
+        global $DB, $PAGE;
+
+        $this->resetAfterTest();
+        $fx = $this->create_attempt_fixture();
+        $quizid = (int) $fx['quiz']->id;
+        $courseid = (int) $fx['quiz']->course;
+        $settings = settings_manager::get_effective_settings($quizid);
+        $group = $this->getDataGenerator()->create_group(['courseid' => $courseid]);
+        $perpage = output\report_page::ATTEMPTS_PER_PAGE;
+
+        // Student number n has n active incidents and one cancelled incident.
+        $count = $perpage + 3;
+        $records = [];
+        for ($n = 1; $n <= $count; $n++) {
+            $student = $this->getDataGenerator()->create_and_enrol(
+                (object) ['id' => $courseid],
+                'student',
+                ['firstname' => sprintf('Student %02d', $n)]
+            );
+            if ($n <= 2) {
+                groups_add_member($group->id, $student->id);
+            }
+            for ($i = 0; $i <= $n; $i++) {
+                $records[] = [
+                    'quizid' => $quizid,
+                    'attemptid' => 900000 + $n,
+                    'userid' => $student->id,
+                    'eventtype' => 'focus_loss',
+                    'severity' => incident_manager::get_event_severity('focus_loss'),
+                    'status' => $i === 0 ? incident_manager::STATUS_CANCELLED : incident_manager::STATUS_ACTIVE,
+                    'cancelledby' => 0,
+                    'timecancelled' => 0,
+                    'timecreated' => 1700000000 + $i,
+                ];
+            }
+        }
+        $DB->insert_records(settings_manager::TABLE_LOG, $records);
+
+        $getpage = static fn(string $sort, string $dir, ?array $groups, int $page): array =>
+            incident_manager::get_quiz_report_page($quizid, $settings, $sort, $dir, $groups, $page, $perpage);
+
+        // Both pages together equal the complete list, which the CSV export still uses.
+        foreach ([['violations', 'DESC'], ['violations', 'ASC'], ['name', 'ASC'], ['name', 'DESC']] as [$sort, $dir]) {
+            $first = $getpage($sort, $dir, null, 0);
+            $second = $getpage($sort, $dir, null, 1);
+            $this->assertCount($perpage, $first['rows']);
+            $this->assertCount(3, $second['rows']);
+            $this->assertEquals(
+                incident_manager::get_quiz_report_rows($quizid, $settings, $sort, $dir),
+                array_merge($first['rows'], $second['rows'])
+            );
+            $this->assertSame($count, $first['attemptscount']);
+            $this->assertSame(count($records), $first['totalincidents']);
+        }
+
+        // A page after the end shows the last one, and groups limit the rows and the totals.
+        $this->assertSame(1, $getpage('name', 'ASC', null, 99)['page']);
+        $ingroup = $getpage('name', 'ASC', [(int) $group->id], 0);
+        $this->assertCount(2, $ingroup['rows']);
+        $this->assertSame(5, $ingroup['totalincidents']);
+        $this->assertSame(0, $getpage('name', 'ASC', [], 0)['attemptscount']);
+
+        $report = new output\report_page((int) $fx['quiz']->cmid, $quizid, $settings, true, 'name', 'ASC', page: 1);
+        $renderer = $PAGE->get_renderer('core');
+        $html = $renderer->render_from_template(
+            'quizaccess_examguardian/report_dashboard',
+            $report->export_for_template($renderer)
+        );
+        $this->assertStringContainsString(sprintf('Student %02d', $count), $html);
+        $this->assertStringNotContainsString('Student 01', $html);
+        $this->assertStringContainsString('sort=name&amp;dir=ASC&amp;page=0', $html);
+    }
+
+    /**
      * Test that limit-reached notifications target ONLY enrolled teachers sharing the student's group,
      * never managers, site admins, or teachers from other groups, and never fire when logincidents = 0
      * (SEC-02 / GDPR-02 / GDPR-07).
