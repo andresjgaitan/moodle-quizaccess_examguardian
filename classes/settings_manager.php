@@ -363,6 +363,9 @@ class settings_manager {
     /**
      * Save or update quiz settings submitted from mod_quiz_mod_form.
      *
+     * The form has no ExamGuardian fields for people without the configure capability. A quiz they create gets the
+     * site defaults if supervision is enabled by default, while an update never changes the stored settings.
+     *
      * @param stdClass $quiz Submitted quiz form data containing quiz->id and examguardian_* fields.
      * @return void
      * @throws \dml_exception If a database read or write fails.
@@ -370,13 +373,22 @@ class settings_manager {
     public static function save_quiz_settings(stdClass $quiz): void {
         global $DB, $USER;
 
-        if (empty($quiz->id) || !property_exists($quiz, 'examguardian_enabled')) {
+        if (empty($quiz->id)) {
             return;
+        }
+
+        $defaults = self::get_global_defaults();
+        if (!property_exists($quiz, 'examguardian_enabled')) {
+            // Only quiz_add_instance() sets timecreated, so this is a new quiz saved without the fields.
+            if (empty($quiz->timecreated) || empty($defaults->enabled)) {
+                return;
+            }
+            $quiz = clone $quiz;
+            $quiz->examguardian_enabled = 1;
         }
 
         $quizid = (int) $quiz->id;
         $existing = $DB->get_record(self::TABLE_SETTINGS, ['quizid' => $quizid]);
-        $defaults = self::get_global_defaults();
 
         $record = new stdClass();
         $record->quizid = $quizid;
